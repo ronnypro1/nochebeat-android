@@ -1,0 +1,10 @@
+.gradle/
+build/
+core/target/
+app/src/main/jniLibs/
+local.properties
+.idea/
+*.apk
+# las claves de firma nunca se suben
+*.jks
+*.keystore

@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// La clave propia llega por variables de entorno; nunca está en el código.
+val keystore: String? = System.getenv("NB_KEYSTORE")
+
 android {
     namespace = "io.github.ronnypro1.nochebeat"
     compileSdk = 35
@@ -12,9 +15,28 @@ android {
         applicationId = "io.github.ronnypro1.nochebeat"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Cada compilación de Actions tiene un número mayor: así se actualiza encima.
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "0.1.1"
         ndk { abiFilters += "arm64-v8a" }
+    }
+
+    signingConfigs {
+        if (keystore != null) {
+            create("propia") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("NB_KEYSTORE_PASSWORD")
+                keyAlias = "nochebeat"
+                keyPassword = System.getenv("NB_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Sin la clave (por ejemplo, en un fork) se firma con la de pruebas.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "propia" else "debug")
+        }
     }
 
     buildFeatures { compose = true }

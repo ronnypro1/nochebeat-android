@@ -19,6 +19,9 @@ Probar solo la lógica:
 
     cargo test --manifest-path core/Cargo.toml
 
+El APK se firma con la clave guardada en los secretos `KEYSTORE_BASE64` y
+`KEYSTORE_PASSWORD` del repositorio (alias `nochebeat`).
+
 Android 10 o posterior, procesador de 64 bits (arm64).
 
 ## Licencia

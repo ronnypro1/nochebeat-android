@@ -1,0 +1,58 @@
+package io.github.ronnypro1.nochebeat
+
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+
+data class Song(val id: Long, val title: String, val artist: String, val length: Long)
+
+fun songUri(id: Long): Uri =
+    ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+
+/** La música que Android ya tiene indexada en el dispositivo. */
+fun loadSongs(context: Context): List<Song> {
+    val columns = arrayOf(
+        MediaStore.Audio.Media._ID,
+        MediaStore.Audio.Media.TITLE,
+        MediaStore.Audio.Media.ARTIST,
+        MediaStore.Audio.Media.DURATION,
+    )
+    val songs = mutableListOf<Song>()
+    context.contentResolver.query(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+        columns,
+        "${MediaStore.Audio.Media.IS_MUSIC} != 0", // sin tonos ni notificaciones
+        null,
+        "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE",
+    )?.use { cursor ->
+        while (cursor.moveToNext()) {
+            val artist = cursor.getString(2)
+            songs += Song(
+                id = cursor.getLong(0),
+                title = cursor.getString(1) ?: "Sin título",
+                artist = if (artist == null || artist == MediaStore.UNKNOWN_STRING) {
+                    "Artista desconocido"
+                } else {
+                    artist
+                },
+                length = cursor.getLong(3),
+            )
+        }
+    }
+    return songs
+}
+
+fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setMediaId(id.toString())
+    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(songUri(id)).build())
+    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build())
+    .build()
+
+/** Milisegundos como 03:25. */
+fun clock(milliseconds: Long): String {
+    val seconds = (milliseconds / 1000).coerceAtLeast(0)
+    return "%02d:%02d".format(seconds / 60, seconds % 60)
+}

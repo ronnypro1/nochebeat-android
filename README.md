@@ -3,7 +3,15 @@
 Reproductor de música local con diseño neón. Versión para Android de
 [NocheBeat](https://github.com/ronnypro1/nochebeat), escrita en Kotlin y Rust.
 
-**Estado:** en desarrollo. Todavía no reproduce música.
+**Estado:** en desarrollo.
+
+## Funciones
+
+- Muestra la música del dispositivo, con carátulas y buscador
+- Sigue sonando en segundo plano, con controles en la notificación y el bloqueo
+- Anterior, pausa, siguiente y barra de progreso
+- Aleatorio y repetir: no, lista o canción
+- Diseño adaptado a teléfono y tablet
 
 ## Estructura
 

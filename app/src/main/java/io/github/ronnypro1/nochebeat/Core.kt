@@ -6,5 +6,5 @@ object Core {
         System.loadLibrary("nochebeat_core")
     }
 
-    external fun nextMode(mode: Int): Int
+    external fun nextMode(mode: Int, hasQueue: Boolean): Int
 }

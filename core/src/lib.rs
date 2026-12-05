@@ -22,9 +22,10 @@ impl Mode {
         }
     }
 
-    /// El modo que sigue al tocar el botón.
-    pub fn next(self) -> Mode {
+    /// El modo que sigue al tocar el botón. Sin cola, "repetir cola" se salta.
+    pub fn next(self, has_queue: bool) -> Mode {
         match self {
+            Mode::List if !has_queue => Mode::One,
             Mode::Off => Mode::List,
             Mode::List => Mode::Queue,
             Mode::Queue => Mode::One,
@@ -42,10 +43,16 @@ mod tests {
         let mut mode = Mode::Off;
         let mut seen = Vec::new();
         for _ in 0..4 {
-            mode = mode.next();
+            mode = mode.next(true);
             seen.push(mode);
         }
         assert_eq!(seen, [Mode::List, Mode::Queue, Mode::One, Mode::Off]);
+    }
+
+    #[test]
+    fn without_a_queue_that_mode_is_skipped() {
+        assert_eq!(Mode::List.next(false), Mode::One);
+        assert_eq!(Mode::One.next(false), Mode::Off);
     }
 
     #[test]

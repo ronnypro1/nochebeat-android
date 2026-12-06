@@ -216,15 +216,16 @@ fun Controls(state: PlayerState, songs: List<Song>) {
     }
 }
 
-private fun Modifier.expandable(onExpand: () -> Unit): Modifier = this
+private fun Modifier.expandable(sheet: FullSheet): Modifier = this
     .pointerInput(Unit) {
-        var total = 0f
+        // La pantalla grande sube a la vez que el dedo.
         detectVerticalDragGestures(
-            onDragStart = { total = 0f },
-            onDragEnd = { if (total < -40f) onExpand() },
-        ) { _, amount -> total += amount }
+            onDragStart = { sheet.start() },
+            onDragEnd = { sheet.finish() },
+            onDragCancel = { sheet.finish() },
+        ) { _, amount -> sheet.drag(amount) }
     }
-    .clickable(onClick = onExpand)
+    .clickable(onClick = sheet::open)
 
 /** Parte inferior en el teléfono. */
 @Composable
@@ -234,7 +235,7 @@ fun PlayerBar(
     current: Song?,
     preferences: Preferences,
     bars: State<FloatArray>,
-    onExpand: () -> Unit,
+    sheet: FullSheet,
 ) {
     Column(
         Modifier
@@ -244,7 +245,7 @@ fun PlayerBar(
     ) {
         if (state.currentId != null) {
             // Tocar o deslizar hacia arriba esta zona abre la pantalla grande.
-            Column(Modifier.expandable(onExpand)) {
+            Column(Modifier.expandable(sheet)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.graphicsLayer {
                     val beat = 1f + 0.06f * bassOf(bars.value)

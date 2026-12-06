@@ -35,7 +35,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,9 +99,11 @@ fun HomeScreen(preferences: Preferences) {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    val scope = rememberCoroutineScope()
     val state = rememberPlayerState()
     val bars = rememberBars(state, preferences.showVisualizer)
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val sheet = remember { FullSheet(scope) }
+    val sheetVisible by remember { derivedStateOf { sheet.progress > 0f } }
     // Color según la carátula (o el color fijo), con una transición suave.
     LaunchedEffect(state.currentId, preferences.coverTheme, preferences.accentChoice) {
         var target = preferences.accentChoice
@@ -132,7 +137,8 @@ fun HomeScreen(preferences: Preferences) {
     // El fondo se tiñe un poco con el color elegido.
     val top by animateColorAsState(lerp(Violet, Accent, 0.16f), tween(600), label = "background")
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    sheet.range = with(LocalDensity.current) { maxHeight.toPx() } * 0.75f
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -187,16 +193,12 @@ fun HomeScreen(preferences: Preferences) {
         } else {
             Column(Modifier.fillMaxSize()) {
                 library(Modifier.weight(1f).fillMaxWidth())
-                PlayerBar(state, visible, current, preferences, bars) { expanded = true }
+                PlayerBar(state, visible, current, preferences, bars, sheet)
             }
         }
     }
-    AnimatedVisibility(
-        visible = expanded && state.currentId != null,
-        enter = slideInVertically(tween(320)) { it } + fadeIn(tween(320)),
-        exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(260)),
-    ) {
-        FullPlayer(state, visible, current, preferences, bars) { expanded = false }
+    if (sheetVisible && state.currentId != null) {
+        FullPlayer(state, visible, current, preferences, bars, sheet)
     }
     }
 }

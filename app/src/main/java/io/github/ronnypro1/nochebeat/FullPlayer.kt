@@ -20,6 +20,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -36,6 +44,55 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * Qué tan abierta está la pantalla grande: 0 cerrada, 1 abierta. Sigue al dedo
+ * mientras se arrastra y al soltar termina de abrirse o cerrarse sola.
+ */
+class FullSheet(private val scope: CoroutineScope) {
+    var progress by mutableFloatStateOf(0f)
+        private set
+
+    /** Distancia en píxeles que hay que arrastrar para abrirla del todo. */
+    var range = 1000f
+
+    private var job: Job? = null
+    private var direction = 0f
+
+    fun start() {
+        job?.cancel()
+        direction = 0f
+    }
+
+    fun drag(delta: Float) {
+        progress = (progress - delta / range).coerceIn(0f, 1f)
+        if (delta != 0f) direction = delta
+    }
+
+    /** Al soltar: sigue la dirección del dedo si ya avanzó un poco. */
+    fun finish() {
+        settle(
+            when {
+                direction < 0f -> progress > 0.2f
+                direction > 0f -> progress > 0.8f
+                else -> progress > 0.5f
+            },
+        )
+    }
+
+    fun open() = settle(true)
+
+    fun close() = settle(false)
+
+    private fun settle(open: Boolean) {
+        job?.cancel()
+        job = scope.launch {
+            animate(progress, if (open) 1f else 0f, animationSpec = tween(260)) { value, _ ->
+                progress = value
+            }
+        }
+    }
+}
+
 /** Pantalla grande del reproductor: carátula enorme y todos los controles. */
 @Composable
 fun FullPlayer(
@@ -44,28 +101,33 @@ fun FullPlayer(
     current: Song?,
     preferences: Preferences,
     bars: State<FloatArray>,
-    onClose: () -> Unit,
+    sheet: FullSheet,
 ) {
-    BackHandler(onBack = onClose)
+    BackHandler(onBack = sheet::close)
     val glow = Accent
     Column(
         Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                // Sube desde abajo siguiendo al dedo, y se va haciendo visible.
+                translationY = (1f - sheet.progress) * size.height
+                alpha = (sheet.progress * 1.6f).coerceAtMost(1f)
+            }
             .background(Brush.verticalGradient(listOf(lerp(Violet, Accent, 0.3f), Base)))
             .safeDrawingPadding()
             .pointerInput(Unit) {
-                // Deslizar hacia abajo cierra la pantalla.
-                var total = 0f
+                // Arrastrar hacia abajo la va cerrando.
                 detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = { if (total > 80f) onClose() },
-                ) { _, amount -> total += amount }
+                    onDragStart = { sheet.start() },
+                    onDragEnd = { sheet.finish() },
+                    onDragCancel = { sheet.finish() },
+                ) { _, amount -> sheet.drag(amount) }
             }
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
+            IconButton(onClick = sheet::close) {
                 Icon(painterResource(R.drawable.ic_down), "Cerrar", tint = Soft)
             }
             Text("Reproduciendo", color = Muted, textAlign = TextAlign.Center,

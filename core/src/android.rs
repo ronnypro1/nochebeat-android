@@ -5,7 +5,7 @@ use jni::objects::JFloatArray;
 use jni::sys::{jboolean, jfloat, jfloatArray, jint};
 use jni::JNIEnv;
 
-use crate::{bands, eq_gain, is_voice_note, Mode, BARS};
+use crate::{bands, eq_gain, is_newer, is_voice_note, Mode, BARS};
 
 #[no_mangle]
 pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_nextMode(
@@ -27,6 +27,18 @@ pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_isVoiceNote(
     let folder = text(&mut env, &folder);
     let name = text(&mut env, &name);
     is_voice_note(&folder, &name) as jboolean
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_isNewer(
+    mut env: JNIEnv,
+    _this: JObject,
+    current: JString,
+    latest: JString,
+) -> jboolean {
+    let current = text(&mut env, &current);
+    let latest = text(&mut env, &latest);
+    is_newer(&current, &latest) as jboolean
 }
 
 /// Barras del visualizador para un trozo de audio mono; devuelve `BARS` números.

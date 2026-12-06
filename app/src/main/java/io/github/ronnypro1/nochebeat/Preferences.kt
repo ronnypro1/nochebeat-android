@@ -24,6 +24,14 @@ class Preferences(context: Context) {
     var showVoice by mutableStateOf(saved.getBoolean("show_voice", false))
         private set
 
+    /** Avisar cuando haya una versión nueva en GitHub. */
+    var checkUpdates by mutableStateOf(saved.getBoolean("check_updates", true))
+        private set
+
+    /** La versión nueva que ya se descartó con "Luego", para no insistir. */
+    var dismissedUpdate by mutableStateOf(saved.getString("dismissed_update", "") ?: "")
+        private set
+
     var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
         private set
 
@@ -77,6 +85,16 @@ class Preferences(context: Context) {
     fun changeVisualizer(show: Boolean) {
         showVisualizer = show
         saved.edit().putBoolean("visualizer", show).apply()
+    }
+
+    fun changeCheckUpdates(on: Boolean) {
+        checkUpdates = on
+        saved.edit().putBoolean("check_updates", on).apply()
+    }
+
+    fun dismissUpdate(version: String) {
+        dismissedUpdate = version
+        saved.edit().putString("dismissed_update", version).apply()
     }
 
     fun changeSort(value: Int) {

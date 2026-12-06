@@ -25,11 +25,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,7 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Pestaña Listas: todas las listas, o las canciones de la que está abierta. */
@@ -210,6 +215,8 @@ fun SettingsScreen(preferences: Preferences) {
         SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
         SwitchRow("Mostrar audios y grabaciones", preferences.showVoice, preferences::changeShowVoice)
+        SwitchRow("Avisar de versiones nuevas", preferences.checkUpdates, preferences::changeCheckUpdates)
+        UpdateCheck()
         SleepTimer(preferences)
     }
 }
@@ -259,5 +266,30 @@ private fun SleepTimer(preferences: Preferences) {
         val left = ((preferences.sleepAt - now) / 1000).coerceAtLeast(0)
         Text("La música se pausa en %d:%02d".format(left / 60, left % 60),
             color = Accent, fontSize = 13.sp)
+    }
+}
+
+/** Botón para buscar una versión nueva ahora mismo. */
+@Composable
+private fun UpdateCheck() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf("Versión instalada: ${installedVersion(context)}") }
+    var searching by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(message, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton(
+            enabled = !searching,
+            onClick = {
+                searching = true
+                message = "Buscando…"
+                scope.launch {
+                    val found = withContext(Dispatchers.IO) { checkForUpdate(context) }
+                    message = if (found != null) "Hay una versión nueva: ${found.version}"
+                    else "Ya tienes la última versión (${installedVersion(context)})"
+                    searching = false
+                }
+            },
+        ) { Text("Buscar ahora") }
     }
 }

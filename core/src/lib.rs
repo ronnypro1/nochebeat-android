@@ -16,6 +16,29 @@ const NOT_MUSIC: [&str; 10] = [
     "alarms",
 ];
 
+/// Dice si `latest` es una versión más nueva que `current` ("0.6.0", "v0.7.1"...).
+pub fn is_newer(current: &str, latest: &str) -> bool {
+    let parts = |text: &str| -> Vec<u32> {
+        text.trim()
+            .trim_start_matches('v')
+            .split('.')
+            .map(|part| {
+                // Solo cuentan los dígitos del principio: "1-beta" se lee como 1.
+                let digits: String = part.chars().take_while(|c| c.is_ascii_digit()).collect();
+                digits.parse().unwrap_or(0)
+            })
+            .collect()
+    };
+    let (a, b) = (parts(current), parts(latest));
+    for i in 0..a.len().max(b.len()) {
+        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
+        if x != y {
+            return y > x;
+        }
+    }
+    false
+}
+
 /// Dice si un audio parece de WhatsApp, una grabación o un tono.
 pub fn is_voice_note(folder: &str, name: &str) -> bool {
     let folder = folder.to_lowercase();
@@ -234,5 +257,19 @@ mod tests {
         let between = eq_gain(6.0, 0.0, 0.0, 316.0); // a mitad de camino
         assert!(between > 2.0 && between < 4.0);
         assert_eq!(eq_gain(0.0, 0.0, 0.0, 500.0), 0.0);
+    }
+
+    #[test]
+    fn compares_versions() {
+        assert!(is_newer("0.6.0", "0.7.0"));
+        assert!(is_newer("0.6.0", "v0.6.1"));
+        assert!(is_newer("0.6", "0.6.1"));
+        assert!(!is_newer("0.6.0", "0.6.0"));
+        assert!(!is_newer("0.6.0", "v0.6.0"));
+        assert!(!is_newer("0.10.0", "0.9.9"));
+        assert!(is_newer("0.9.9", "0.10.0"));
+        assert!(!is_newer("1.0.0", "0.9"));
+        assert!(!is_newer("0.6.0", "basura"));
+        assert!(is_newer("0.6.0", "0.7.0-beta"));
     }
 }

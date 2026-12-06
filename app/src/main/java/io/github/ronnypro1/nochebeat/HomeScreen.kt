@@ -1,7 +1,9 @@
 package io.github.ronnypro1.nochebeat
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,8 +33,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -137,6 +141,12 @@ fun HomeScreen(preferences: Preferences) {
     }
     val normal = ordered.filter { preferences.showVoice || !it.voice }
     // Al abrir la app, deja lista la última canción en el segundo donde se quedó.
+    var update by remember { mutableStateOf<Release?>(null) }
+    LaunchedEffect(preferences.checkUpdates) {
+        if (preferences.checkUpdates) {
+            update = withContext(Dispatchers.IO) { checkForUpdate(context) }
+        }
+    }
     var restored by remember { mutableStateOf(false) }
     LaunchedEffect(songs, state.attached) {
         if (songs != null && state.attached && !restored) {
@@ -178,6 +188,9 @@ fun HomeScreen(preferences: Preferences) {
         val library: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier.padding(horizontal = 16.dp)) {
                 Header()
+                update?.takeIf { it.version != preferences.dismissedUpdate }?.let { release ->
+                    UpdateBanner(release) { preferences.dismissUpdate(release.version) }
+                }
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
                 ) {
@@ -280,5 +293,28 @@ private fun Message(text: String, button: String? = null, onClick: () -> Unit = 
         if (button != null) {
             Button(onClick = onClick, modifier = Modifier.padding(top = 12.dp)) { Text(button) }
         }
+    }
+}
+
+/** Aviso de versión nueva: abre la descarga en el navegador; Android pide confirmar la instalación. */
+@Composable
+private fun UpdateBanner(release: Release, onLater: () -> Unit) {
+    val context = LocalContext.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Accent.copy(alpha = 0.18f))
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Hay una versión nueva: ${release.version}", color = Soft, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f))
+        TextButton(onClick = {
+            val link = release.apk ?: release.page
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        }) { Text("Descargar", color = Accent) }
+        TextButton(onClick = onLater) { Text("Luego", color = Muted) }
     }
 }

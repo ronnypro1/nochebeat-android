@@ -11,6 +11,9 @@ object Core {
 
     external fun nextMode(mode: Int, hasQueue: Boolean): Int
 
+    /** Dice si [latest] es una versión más nueva que [current]. */
+    external fun isNewer(current: String, latest: String): Boolean
+
     external fun isVoiceNote(folder: String, name: String): Boolean
 
     /** Altura (0 a 1) de [BARS] barras para un trozo de audio mono de 1024 muestras. */

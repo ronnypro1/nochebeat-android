@@ -3,18 +3,28 @@ name: APK
 on:
   push:
     branches: [dev]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # Para publicar en Releases hace falta poder escribir en el repositorio.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+
+      - name: Comprobar que la etiqueta coincide con la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con versionName ($version)."
+            exit 1
+          fi
 
       - name: Pruebas de Rust
         run: cargo test --locked --manifest-path core/Cargo.toml
@@ -55,3 +65,19 @@ jobs:
           name: nochebeat-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          # Un APK con clave temporal no se podría instalar encima del anterior.
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Sin clave propia no se publica en Releases."
+            exit 1
+          fi
+          apk="NocheBeat-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" \
+            --title "NocheBeat $GITHUB_REF_NAME" --generate-notes

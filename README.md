@@ -18,6 +18,10 @@ Reproductor de música local con diseño neón. Versión para Android de
 
 > Las imágenes son ilustraciones del diseño con canciones inventadas.
 
+## Descargar
+
+Baja el APK de la última versión desde [Releases](https://github.com/ronnypro1/nochebeat-android/releases/latest) e instálalo (Android te pedirá permitir instalar desde el navegador). La app avisa cuando hay una versión nueva.
+
 ## Funciones
 
 - Muestra la música del dispositivo, con carátulas y buscador
@@ -28,6 +32,7 @@ Reproductor de música local con diseño neón. Versión para Android de
 - Cola de reproducción: saltar, subir, bajar o quitar canciones, y "Reproducir a continuación"
 - Ordenar por título, artista o más recientes
 - Temporizador para dormir (15, 30 o 60 minutos), también con la app cerrada
+- Aviso de versiones nuevas (se puede apagar en Ajustes)
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
 - Color que cambia según la carátula de la canción, o 14 colores neón fijos para elegir en Ajustes
 - Pantalla grande del reproductor: toca o desliza hacia arriba la barra de abajo

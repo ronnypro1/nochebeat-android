@@ -7,7 +7,16 @@ import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 
-data class Song(val id: Long, val title: String, val artist: String, val length: Long)
+data class Song(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val length: Long,
+    /** Carpeta y archivo: identifica la canción aunque Android cambie su número. */
+    val key: String,
+    /** Audio de WhatsApp, grabación o tono. */
+    val voice: Boolean,
+)
 
 fun songUri(id: Long): Uri =
     ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
@@ -19,6 +28,8 @@ fun loadSongs(context: Context): List<Song> {
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
         MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.RELATIVE_PATH,
+        MediaStore.Audio.Media.DISPLAY_NAME,
     )
     val songs = mutableListOf<Song>()
     context.contentResolver.query(
@@ -30,6 +41,8 @@ fun loadSongs(context: Context): List<Song> {
     )?.use { cursor ->
         while (cursor.moveToNext()) {
             val artist = cursor.getString(2)
+            val folder = cursor.getString(4) ?: ""
+            val name = cursor.getString(5) ?: ""
             songs += Song(
                 id = cursor.getLong(0),
                 title = cursor.getString(1) ?: "Sin título",
@@ -39,6 +52,8 @@ fun loadSongs(context: Context): List<Song> {
                     artist
                 },
                 length = cursor.getLong(3),
+                key = folder + name,
+                voice = Core.isVoiceNote(folder, name),
             )
         }
     }

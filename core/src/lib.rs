@@ -2,6 +2,32 @@
 
 mod android;
 
+/// Carpetas donde Android guarda grabaciones y tonos, no música.
+const NOT_MUSIC: [&str; 10] = [
+    "recordings",
+    "sound_recorder",
+    "soundrecorder",
+    "voice recorder",
+    "call_rec",
+    "call recordings",
+    "callrecordings",
+    "notifications",
+    "ringtones",
+    "alarms",
+];
+
+/// Dice si un audio parece de WhatsApp, una grabación o un tono.
+pub fn is_voice_note(folder: &str, name: &str) -> bool {
+    let folder = folder.to_lowercase();
+    let name = name.to_lowercase();
+    // WhatsApp nombra así sus audios: AUD-20260101-WA0001, PTT-20260101-WA0002
+    let from_chat =
+        (name.starts_with("aud-") || name.starts_with("ptt-")) && name.contains("-wa");
+    from_chat
+        || folder.contains("whatsapp")
+        || folder.split('/').any(|part| NOT_MUSIC.contains(&part))
+}
+
 /// Modos de repetición, en el mismo orden que en la versión de Linux.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -53,6 +79,21 @@ mod tests {
     fn without_a_queue_that_mode_is_skipped() {
         assert_eq!(Mode::List.next(false), Mode::One);
         assert_eq!(Mode::One.next(false), Mode::Off);
+    }
+
+    #[test]
+    fn chat_audios_and_recordings_are_detected() {
+        assert!(is_voice_note("Download/", "AUD-20241208-WA0040.mp3"));
+        assert!(is_voice_note("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/", "x.mp3"));
+        assert!(is_voice_note("MIUI/sound_recorder/call_rec/", "llamada.mp3"));
+        assert!(is_voice_note("Recordings/", "nota.m4a"));
+    }
+
+    #[test]
+    fn normal_music_is_not_hidden() {
+        assert!(!is_voice_note("Music/", "AURA.mp3"));
+        assert!(!is_voice_note("Music/Best Recordings/", "Aud-ition.mp3"));
+        assert!(!is_voice_note("Download/", "Amour plastique.mp3"));
     }
 
     #[test]

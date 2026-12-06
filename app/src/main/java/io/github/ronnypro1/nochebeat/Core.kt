@@ -7,4 +7,6 @@ object Core {
     }
 
     external fun nextMode(mode: Int, hasQueue: Boolean): Int
+
+    external fun isVoiceNote(folder: String, name: String): Boolean
 }

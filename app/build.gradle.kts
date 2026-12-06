@@ -15,9 +15,9 @@ android {
         applicationId = "io.github.ronnypro1.nochebeat"
         minSdk = 29
         targetSdk = 35
-        // Cada compilación de Actions tiene un número mayor: así se actualiza encima.
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.2.0"
+        // Minutos desde 1970: siempre sube, aunque se cambie de repositorio.
+        versionCode = (System.currentTimeMillis() / 60_000).toInt()
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 

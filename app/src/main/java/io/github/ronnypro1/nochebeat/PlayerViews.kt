@@ -79,6 +79,20 @@ fun SongTexts(title: String, artist: String, color: Color, modifier: Modifier = 
     }
 }
 
+/** Corazón para marcar o quitar una canción de favoritos. */
+@Composable
+fun Heart(song: Song, preferences: Preferences) {
+    val favorite = song.key in preferences.favorites
+    IconButton(onClick = { preferences.toggleFavorite(song.key) }, modifier = Modifier.size(40.dp)) {
+        Icon(
+            painterResource(if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart),
+            if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+            Modifier.size(22.dp),
+            tint = if (favorite) Accent else Muted,
+        )
+    }
+}
+
 @Composable
 fun SeekBar(state: PlayerState) {
     var position by remember { mutableLongStateOf(0L) }
@@ -156,7 +170,7 @@ fun Controls(state: PlayerState, songs: List<Song>) {
 
 /** Parte inferior en el teléfono. */
 @Composable
-fun PlayerBar(state: PlayerState, songs: List<Song>) {
+fun PlayerBar(state: PlayerState, songs: List<Song>, current: Song?, preferences: Preferences) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -166,7 +180,9 @@ fun PlayerBar(state: PlayerState, songs: List<Song>) {
         if (state.currentId != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Cover(state.currentId, 52.dp)
-                SongTexts(state.title, state.artist, Soft, Modifier.padding(start = 12.dp))
+                SongTexts(state.title, state.artist, Soft,
+                    Modifier.weight(1f).padding(horizontal = 12.dp))
+                if (current != null) Heart(current, preferences)
             }
         }
         SeekBar(state)
@@ -176,7 +192,13 @@ fun PlayerBar(state: PlayerState, songs: List<Song>) {
 
 /** Panel lateral en la tablet, con la carátula grande. */
 @Composable
-fun PlayerPanel(state: PlayerState, songs: List<Song>, modifier: Modifier = Modifier) {
+fun PlayerPanel(
+    state: PlayerState,
+    songs: List<Song>,
+    current: Song?,
+    preferences: Preferences,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier.background(Panel, RoundedCornerShape(24.dp)).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -187,6 +209,7 @@ fun PlayerPanel(state: PlayerState, songs: List<Song>, modifier: Modifier = Modi
             fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(state.artist.ifEmpty { "Toca una canción" }, color = Muted, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
+        if (current != null) Heart(current, preferences)
         SeekBar(state)
         Controls(state, songs)
     }

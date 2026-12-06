@@ -11,6 +11,8 @@ Reproductor de música local con diseño neón. Versión para Android de
 - Sigue sonando en segundo plano, con controles en la notificación y el bloqueo
 - Anterior, pausa, siguiente y barra de progreso
 - Aleatorio y repetir: no, lista o canción
+- Favoritos
+- Oculta audios de WhatsApp, grabaciones y tonos (se pueden mostrar desde el menú)
 - Diseño adaptado a teléfono y tablet
 
 ## Estructura

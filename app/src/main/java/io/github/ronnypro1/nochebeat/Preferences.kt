@@ -40,8 +40,16 @@ class Preferences(context: Context) {
     var playlists by mutableStateOf(readPlaylists())
         private set
 
+    /** El color fijo que se eligió en Ajustes. */
+    var accentChoice by mutableStateOf(Color(saved.getInt("accent", NeonColors[0].color.toArgb())))
+        private set
+
+    /** Si está activo, el color sale de la carátula de la canción que suena. */
+    var coverTheme by mutableStateOf(saved.getBoolean("cover_theme", true))
+        private set
+
     init {
-        if (saved.contains("accent")) useAccent(Color(saved.getInt("accent", 0)))
+        useAccent(accentChoice)
     }
 
     fun toggleFavorite(key: String) {
@@ -59,8 +67,13 @@ class Preferences(context: Context) {
         saved.edit().putBoolean("visualizer", show).apply()
     }
 
+    fun changeCoverTheme(on: Boolean) {
+        coverTheme = on
+        saved.edit().putBoolean("cover_theme", on).apply()
+    }
+
     fun chooseAccent(color: Color) {
-        useAccent(color)
+        accentChoice = color // la pantalla hace la transición hacia este color
         saved.edit().putInt("accent", color.toArgb()).apply()
     }
 

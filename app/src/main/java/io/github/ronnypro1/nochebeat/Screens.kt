@@ -193,15 +193,18 @@ private fun GainSlider(name: String, value: Int, onChange: (Int) -> Unit) {
 @Composable
 fun SettingsScreen(preferences: Preferences) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Color", color = Soft, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 10.dp))
+        Text("Color fijo", color = Soft, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 4.dp))
+        Text("Se usa cuando «Color según la carátula» está apagado.", color = Muted,
+            fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
         for (row in NeonColors.chunked(7)) {
             Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (neon in row) ColorDot(neon, selected = neon.color.toArgb() == Accent.toArgb()) {
+                for (neon in row) ColorDot(neon, selected = neon.color.toArgb() == preferences.accentChoice.toArgb()) {
                     preferences.chooseAccent(neon.color)
                 }
             }
         }
+        SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
         SwitchRow("Mostrar audios y grabaciones", preferences.showVoice, preferences::changeShowVoice)
     }

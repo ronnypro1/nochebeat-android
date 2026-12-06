@@ -12,6 +12,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -213,6 +216,16 @@ fun Controls(state: PlayerState, songs: List<Song>) {
     }
 }
 
+private fun Modifier.expandable(onExpand: () -> Unit): Modifier = this
+    .pointerInput(Unit) {
+        var total = 0f
+        detectVerticalDragGestures(
+            onDragStart = { total = 0f },
+            onDragEnd = { if (total < -40f) onExpand() },
+        ) { _, amount -> total += amount }
+    }
+    .clickable(onClick = onExpand)
+
 /** Parte inferior en el teléfono. */
 @Composable
 fun PlayerBar(
@@ -221,6 +234,7 @@ fun PlayerBar(
     current: Song?,
     preferences: Preferences,
     bars: State<FloatArray>,
+    onExpand: () -> Unit,
 ) {
     Column(
         Modifier
@@ -229,6 +243,8 @@ fun PlayerBar(
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         if (state.currentId != null) {
+            // Tocar o deslizar hacia arriba esta zona abre la pantalla grande.
+            Column(Modifier.expandable(onExpand)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.graphicsLayer {
                     val beat = 1f + 0.06f * bassOf(bars.value)
@@ -241,6 +257,7 @@ fun PlayerBar(
             }
             if (preferences.showVisualizer) {
                 Visualizer(bars, Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp))
+            }
             }
         }
         SeekBar(state)

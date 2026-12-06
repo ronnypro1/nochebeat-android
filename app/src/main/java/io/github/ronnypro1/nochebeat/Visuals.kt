@@ -68,14 +68,15 @@ fun Visualizer(bars: State<FloatArray>, modifier: Modifier = Modifier) {
         val minimum = 3.dp.toPx()
         values.forEachIndexed { i, value ->
             val height = max(size.height * value, minimum)
-            val left = i * (width + gap)
+            val bar = width * 0.62f // barras más finas, centradas en su hueco
+            val left = i * (width + gap) + (width - bar) / 2
             val top = size.height - height
             // Primero un resplandor más ancho y suave, luego la barra.
             drawRoundRect(
                 color = color.copy(alpha = 0.22f * value),
                 topLeft = Offset(left - gap / 2, top - gap),
-                size = Size(width + gap, height + gap),
-                cornerRadius = CornerRadius(width),
+                size = Size(bar + gap, height + gap),
+                cornerRadius = CornerRadius(bar),
             )
             drawRoundRect(
                 brush = Brush.verticalGradient(
@@ -84,8 +85,8 @@ fun Visualizer(bars: State<FloatArray>, modifier: Modifier = Modifier) {
                     endY = size.height,
                 ),
                 topLeft = Offset(left, top),
-                size = Size(width, height),
-                cornerRadius = CornerRadius(width / 2),
+                size = Size(bar, height),
+                cornerRadius = CornerRadius(bar / 2),
             )
         }
     }

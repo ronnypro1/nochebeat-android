@@ -25,7 +25,8 @@ Reproductor de música local con diseño neón. Versión para Android de
 - Anterior, pausa, siguiente y barra de progreso
 - Aleatorio y repetir: no, lista o canción
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
-- 14 colores neón para elegir en Ajustes
+- Color que cambia según la carátula de la canción, o 14 colores neón fijos para elegir en Ajustes
+- Pantalla grande del reproductor: toca o desliza hacia arriba la barra de abajo
 - Ecualizador de graves, medios y agudos, con ajustes rápidos
 - Visualizador que se mueve con el sonido, hecho en Rust sin pedir permiso de micrófono
 - Animaciones: carátula que late con los graves, corazón, botón de reproducir y cambios de pestaña

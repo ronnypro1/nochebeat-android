@@ -6,6 +6,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,8 +85,35 @@ fun HomeScreen(preferences: Preferences) {
     LaunchedEffect(Unit) {
         if (!allowed) ask.launch(AudioPermission)
     }
+    val askNotifications =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(allowed) {
+        // Para ver los controles en la notificación (Android 13 o posterior).
+        if (allowed && Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val state = rememberPlayerState()
     val bars = rememberBars(state, preferences.showVisualizer)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    // Color según la carátula (o el color fijo), con una transición suave.
+    LaunchedEffect(state.currentId, preferences.coverTheme, preferences.accentChoice) {
+        var target = preferences.accentChoice
+        val id = state.currentId
+        if (preferences.coverTheme && id != null) {
+            val found = withContext(Dispatchers.IO) {
+                runCatching { coverColor(context, id) }.getOrNull()
+            }
+            if (found != null) target = found
+        }
+        val from = Accent
+        if (from != target) {
+            Animatable(0f).animateTo(1f, tween(700)) { useAccent(lerp(from, target, value)) }
+        }
+    }
     var section by rememberSaveable { mutableStateOf(SONGS) }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
     val all = songs ?: emptyList()
@@ -100,6 +132,7 @@ fun HomeScreen(preferences: Preferences) {
     // El fondo se tiñe un poco con el color elegido.
     val top by animateColorAsState(lerp(Violet, Accent, 0.16f), tween(600), label = "background")
 
+    Box(Modifier.fillMaxSize()) {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -154,9 +187,17 @@ fun HomeScreen(preferences: Preferences) {
         } else {
             Column(Modifier.fillMaxSize()) {
                 library(Modifier.weight(1f).fillMaxWidth())
-                PlayerBar(state, visible, current, preferences, bars)
+                PlayerBar(state, visible, current, preferences, bars) { expanded = true }
             }
         }
+    }
+    AnimatedVisibility(
+        visible = expanded && state.currentId != null,
+        enter = slideInVertically(tween(320)) { it } + fadeIn(tween(320)),
+        exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(260)),
+    ) {
+        FullPlayer(state, visible, current, preferences, bars) { expanded = false }
+    }
     }
 }
 

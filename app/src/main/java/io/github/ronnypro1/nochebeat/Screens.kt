@@ -1,0 +1,229 @@
+package io.github.ronnypro1.nochebeat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+
+/** Pestaña Listas: todas las listas, o las canciones de la que está abierta. */
+@Composable
+fun ListsScreen(
+    all: List<Song>,
+    state: PlayerState,
+    preferences: Preferences,
+    open: String?,
+    onOpen: (String?) -> Unit,
+) {
+    var creating by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<String?>(null) }
+    val opened = preferences.playlists.firstOrNull { it.name == open }
+
+    if (opened != null) {
+        val byKey = remember(all) { all.associateBy { it.key } }
+        val songs = opened.keys.mapNotNull { byKey[it] }
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onOpen(null) }) { Text("‹ Listas") }
+                Text(opened.name, color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                    maxLines = 1, modifier = Modifier.weight(1f))
+                TextButton(onClick = { deleting = opened.name }) { Text("Borrar") }
+            }
+            if (songs.isEmpty()) {
+                Hint("Esta lista está vacía. Toca los tres puntos de una canción para añadirla.")
+            } else {
+                SongList(songs, state, preferences)
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { creating = true }) { Text("+ Nueva lista") }
+            if (preferences.playlists.isEmpty()) {
+                Hint("Aún no tienes listas. Crea una o usa los tres puntos de una canción.")
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(preferences.playlists, key = { it.name }) { list ->
+                        val count = list.keys.count { key -> all.any { it.key == key } }
+                        Row(
+                            Modifier
+                                .animateItem()
+                                .fillMaxWidth()
+                                .clickable { onOpen(list.name) }
+                                .padding(horizontal = 8.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(list.name, color = Soft, fontWeight = FontWeight.Bold,
+                                maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(if (count == 1) "1 canción" else "$count canciones",
+                                color = Muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (creating) {
+        NameDialog(
+            title = "Nueva lista",
+            onDone = { name ->
+                val created = preferences.createPlaylist(name)
+                if (created) creating = false
+                created
+            },
+            onCancel = { creating = false },
+        )
+    }
+    deleting?.let { name ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("¿Borrar «$name»?") },
+            text = { Text("Las canciones no se borran, solo la lista.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    preferences.deletePlaylist(name)
+                    deleting = null
+                    onOpen(null)
+                }) { Text("Borrar") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+fun Hint(text: String) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text, color = Muted, textAlign = TextAlign.Center)
+    }
+}
+
+private val Presets = listOf(
+    "Plano" to Triple(0, 0, 0),
+    "Más graves" to Triple(7, 0, 1),
+    "Voces" to Triple(-2, 5, 2),
+)
+
+/** Pestaña Ecualizador: graves, medios y agudos, igual que en Linux. */
+@Composable
+fun EqualizerScreen(preferences: Preferences) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Activar ecualizador", color = Soft, modifier = Modifier.weight(1f))
+            Switch(preferences.equalizerOn, preferences::changeEqualizer)
+        }
+        GainSlider("Graves", preferences.bass) {
+            preferences.changeGains(it, preferences.middle, preferences.treble)
+        }
+        GainSlider("Medios", preferences.middle) {
+            preferences.changeGains(preferences.bass, it, preferences.treble)
+        }
+        GainSlider("Agudos", preferences.treble) {
+            preferences.changeGains(preferences.bass, preferences.middle, it)
+        }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((name, gains) in Presets) {
+                val selected = preferences.bass == gains.first &&
+                    preferences.middle == gains.second && preferences.treble == gains.third
+                Pill(name, selected) {
+                    preferences.changeGains(gains.first, gains.second, gains.third)
+                    preferences.changeEqualizer(true)
+                }
+            }
+        }
+        Text(
+            "Se aplica a todo lo que suena en NocheBeat.",
+            color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun GainSlider(name: String, value: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.padding(top = 12.dp)) {
+        Row {
+            Text(name, color = Soft, modifier = Modifier.weight(1f))
+            Text("%+d dB".format(value), color = Accent, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = -12f..12f,
+            steps = 23,
+        )
+    }
+}
+
+/** Pestaña Ajustes: color y opciones. */
+@Composable
+fun SettingsScreen(preferences: Preferences) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text("Color", color = Soft, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 10.dp))
+        for (row in NeonColors.chunked(7)) {
+            Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (neon in row) ColorDot(neon, selected = neon.color.toArgb() == Accent.toArgb()) {
+                    preferences.chooseAccent(neon.color)
+                }
+            }
+        }
+        SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
+        SwitchRow("Mostrar audios y grabaciones", preferences.showVoice, preferences::changeShowVoice)
+    }
+}
+
+@Composable
+private fun ColorDot(neon: Neon, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(neon.color)
+            .border(if (selected) 3.dp else 0.dp, Soft, CircleShape)
+            .semantics { contentDescription = neon.name }
+            .clickable(onClick = onClick),
+    ) {}
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Soft, modifier = Modifier.weight(1f))
+        Switch(checked, onChange)
+    }
+}

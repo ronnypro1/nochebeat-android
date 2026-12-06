@@ -5,10 +5,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,16 +24,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,8 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,8 +55,15 @@ private val AudioPermission =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
+private val Sections = listOf("Canciones", "Favoritos", "Listas", "Ecualizador", "Ajustes")
+private const val SONGS = 0
+private const val FAVORITES = 1
+private const val LISTS = 2
+private const val EQUALIZER = 3
+private const val SETTINGS = 4
+
 @Composable
-fun HomeScreen() {
+fun HomeScreen(preferences: Preferences) {
     val context = LocalContext.current
     var allowed by remember {
         mutableStateOf(
@@ -75,100 +81,116 @@ fun HomeScreen() {
         if (!allowed) ask.launch(AudioPermission)
     }
     val state = rememberPlayerState()
-    val preferences = remember { Preferences(context) }
-    var favoritesTab by rememberSaveable { mutableStateOf(false) }
+    val bars = rememberBars(state, preferences.showVisualizer)
+    var section by rememberSaveable { mutableStateOf(SONGS) }
+    var openList by rememberSaveable { mutableStateOf<String?>(null) }
     val all = songs ?: emptyList()
+    val normal = all.filter { preferences.showVoice || !it.voice }
     // Lo que se ve en la pestaña actual, y lo que se reproduce al tocar una canción.
-    val visible = if (favoritesTab) {
-        all.filter { it.key in preferences.favorites }
-    } else {
-        all.filter { preferences.showVoice || !it.voice }
+    val visible = when (section) {
+        FAVORITES -> all.filter { it.key in preferences.favorites }
+        LISTS -> {
+            val byKey = all.associateBy { it.key }
+            preferences.playlists.firstOrNull { it.name == openList }
+                ?.keys?.mapNotNull { byKey[it] } ?: normal
+        }
+        else -> normal
     }
     val current = all.firstOrNull { it.id == state.currentId }
+    // El fondo se tiñe un poco con el color elegido.
+    val top by animateColorAsState(lerp(Violet, Accent, 0.16f), tween(600), label = "background")
 
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Violet, Base)))
+            .background(Brush.verticalGradient(listOf(top, Base)))
             .safeDrawingPadding(),
     ) {
         val wide = maxWidth >= 700.dp // tablet o teléfono girado
         val library: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier.padding(horizontal = 16.dp)) {
-                Header(preferences)
-                Row(Modifier.padding(bottom = 8.dp)) {
-                    Tab("Canciones", !favoritesTab) { favoritesTab = false }
-                    Tab("Favoritos", favoritesTab) { favoritesTab = true }
+                Header()
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                ) {
+                    Sections.forEachIndexed { index, name ->
+                        Pill(name, section == index) { section = index }
+                    }
                 }
-                when {
-                    !allowed -> Message(
-                        "NocheBeat necesita permiso para ver tu música.",
-                        "Dar permiso",
-                    ) { ask.launch(AudioPermission) }
-                    songs == null -> Message("Buscando canciones…")
-                    visible.isEmpty() && favoritesTab ->
-                        Message("Toca el corazón de una canción para guardarla aquí.")
-                    visible.isEmpty() -> Message("No se encontró música en este dispositivo.")
-                    else -> SongList(visible, state, preferences)
+                AnimatedContent(
+                    targetState = section,
+                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(120)) },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    label = "section",
+                ) { target ->
+                    when (target) {
+                        LISTS -> ListsScreen(all, state, preferences, openList) { openList = it }
+                        EQUALIZER -> EqualizerScreen(preferences)
+                        SETTINGS -> SettingsScreen(preferences)
+                        else -> when {
+                            !allowed -> Message(
+                                "NocheBeat necesita permiso para ver tu música.",
+                                "Dar permiso",
+                            ) { ask.launch(AudioPermission) }
+                            songs == null -> Message("Buscando canciones…")
+                            target == FAVORITES && visible.isEmpty() ->
+                                Message("Toca el corazón de una canción para guardarla aquí.")
+                            visible.isEmpty() ->
+                                Message("No se encontró música en este dispositivo.")
+                            else -> SongList(visible, state, preferences)
+                        }
+                    }
                 }
             }
         }
         if (wide && maxHeight >= 500.dp) {
             Row(Modifier.fillMaxSize()) {
                 library(Modifier.weight(1f).fillMaxHeight())
-                PlayerPanel(state, visible, current, preferences, Modifier.width(340.dp).fillMaxHeight().padding(8.dp))
+                PlayerPanel(
+                    state, visible, current, preferences, bars,
+                    Modifier.width(340.dp).fillMaxHeight().padding(8.dp),
+                )
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 library(Modifier.weight(1f).fillMaxWidth())
-                PlayerBar(state, visible, current, preferences)
+                PlayerBar(state, visible, current, preferences, bars)
             }
         }
     }
 }
 
 @Composable
-private fun Header(preferences: Preferences) {
-    var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "NocheBeat",
-            style = TextStyle(
-                color = Accent,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                shadow = Shadow(color = Accent, blurRadius = 24f),
-            ),
-            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-        )
-        Box {
-            IconButton(onClick = { open = true }) {
-                Icon(painterResource(R.drawable.ic_more), "Opciones", tint = Soft)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                DropdownMenuItem(
-                    text = { Text("Mostrar audios y grabaciones") },
-                    leadingIcon = { Checkbox(checked = preferences.showVoice, onCheckedChange = null) },
-                    onClick = {
-                        preferences.changeShowVoice(!preferences.showVoice)
-                        open = false
-                    },
-                )
-            }
-        }
-    }
+private fun Header() {
+    Text(
+        "NocheBeat",
+        style = TextStyle(
+            color = Accent,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            shadow = Shadow(color = Accent, blurRadius = 24f),
+        ),
+        modifier = Modifier.padding(vertical = 8.dp),
+    )
 }
 
+/** Botón en forma de píldora; el elegido se pinta con el color de acento. */
 @Composable
-private fun Tab(name: String, selected: Boolean, onClick: () -> Unit) {
+fun Pill(name: String, selected: Boolean, onClick: () -> Unit) {
+    val background by animateColorAsState(
+        if (selected) Accent else Color.White.copy(alpha = 0.08f),
+        tween(250),
+        label = "pill",
+    )
     Text(
         name,
         color = if (selected) OnAccent else Soft,
         fontWeight = FontWeight.Bold,
+        maxLines = 1,
         modifier = Modifier
             .padding(end = 8.dp)
             .clip(CircleShape)
-            .background(if (selected) Accent else Color.White.copy(alpha = 0.08f))
+            .background(background)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 8.dp),
     )
@@ -184,48 +206,6 @@ private fun Message(text: String, button: String? = null, onClick: () -> Unit = 
         Text(text, color = Muted, textAlign = TextAlign.Center)
         if (button != null) {
             Button(onClick = onClick, modifier = Modifier.padding(top = 12.dp)) { Text(button) }
-        }
-    }
-}
-
-@Composable
-private fun SongList(songs: List<Song>, state: PlayerState, preferences: Preferences) {
-    var search by rememberSaveable { mutableStateOf("") }
-    OutlinedTextField(
-        value = search,
-        onValueChange = { search = it },
-        placeholder = { Text("Buscar canción o artista") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    val found = remember(songs, search) {
-        val wanted = search.trim()
-        songs.filter {
-            it.title.contains(wanted, ignoreCase = true) ||
-                it.artist.contains(wanted, ignoreCase = true)
-        }
-    }
-    LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-        items(found, key = { it.id }) { song ->
-            val current = song.id == state.currentId
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { state.play(songs, songs.indexOf(song)) }
-                    .background(if (current) Accent.copy(alpha = 0.18f) else Color.Transparent)
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Cover(song.id, 48.dp)
-                SongTexts(
-                    song.title,
-                    song.artist,
-                    if (current) Accent else Soft,
-                    Modifier.weight(1f).padding(horizontal = 12.dp),
-                )
-                Text(clock(song.length), color = Muted, fontSize = 12.sp)
-                Heart(song, preferences)
-            }
         }
     }
 }

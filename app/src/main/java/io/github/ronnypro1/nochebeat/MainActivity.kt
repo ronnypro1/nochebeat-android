@@ -12,6 +12,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        setContent { NocheTheme { HomeScreen() } }
+        // Antes de dibujar, para que el color elegido ya esté puesto.
+        val preferences = Preferences(this)
+        setContent { NocheTheme { HomeScreen(preferences) } }
     }
 }

@@ -2,10 +2,18 @@ package io.github.ronnypro1.nochebeat
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** Favoritos y opciones, guardados en el dispositivo. */
+/** Una lista de reproducción: canciones por su `key`, en orden. */
+data class Playlist(val name: String, val keys: List<String>)
+
+/** Favoritos, listas y opciones, guardados en el dispositivo. */
 class Preferences(context: Context) {
     private val saved = context.getSharedPreferences("nochebeat", Context.MODE_PRIVATE)
 
@@ -14,6 +22,27 @@ class Preferences(context: Context) {
 
     var showVoice by mutableStateOf(saved.getBoolean("show_voice", false))
         private set
+
+    var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
+        private set
+
+    var equalizerOn by mutableStateOf(saved.getBoolean("eq_on", false))
+        private set
+
+    // Ganancia en decibelios, de -12 a 12. El servicio lee estos mismos valores.
+    var bass by mutableIntStateOf(saved.getInt("eq_low", 0))
+        private set
+    var middle by mutableIntStateOf(saved.getInt("eq_mid", 0))
+        private set
+    var treble by mutableIntStateOf(saved.getInt("eq_high", 0))
+        private set
+
+    var playlists by mutableStateOf(readPlaylists())
+        private set
+
+    init {
+        if (saved.contains("accent")) useAccent(Color(saved.getInt("accent", 0)))
+    }
 
     fun toggleFavorite(key: String) {
         favorites = if (key in favorites) favorites - key else favorites + key
@@ -24,4 +53,76 @@ class Preferences(context: Context) {
         showVoice = show
         saved.edit().putBoolean("show_voice", show).apply()
     }
+
+    fun changeVisualizer(show: Boolean) {
+        showVisualizer = show
+        saved.edit().putBoolean("visualizer", show).apply()
+    }
+
+    fun chooseAccent(color: Color) {
+        useAccent(color)
+        saved.edit().putInt("accent", color.toArgb()).apply()
+    }
+
+    fun changeEqualizer(on: Boolean) {
+        equalizerOn = on
+        saved.edit().putBoolean("eq_on", on).apply()
+    }
+
+    fun changeGains(low: Int, mid: Int, high: Int) {
+        bass = low.coerceIn(-12, 12)
+        middle = mid.coerceIn(-12, 12)
+        treble = high.coerceIn(-12, 12)
+        saved.edit()
+            .putInt("eq_low", bass)
+            .putInt("eq_mid", middle)
+            .putInt("eq_high", treble)
+            .apply()
+    }
+
+    /** Crea una lista; false si el nombre está vacío o ya existe. */
+    fun createPlaylist(name: String, firstKey: String? = null): Boolean {
+        val clean = name.trim().take(40)
+        if (clean.isEmpty() || playlists.any { it.name.equals(clean, ignoreCase = true) }) {
+            return false
+        }
+        savePlaylists(playlists + Playlist(clean, listOfNotNull(firstKey)))
+        return true
+    }
+
+    fun deletePlaylist(name: String) {
+        savePlaylists(playlists.filterNot { it.name == name })
+    }
+
+    /** Añade la canción a la lista, o la quita si ya estaba. */
+    fun toggleInPlaylist(name: String, key: String) {
+        savePlaylists(
+            playlists.map {
+                if (it.name != name) it
+                else it.copy(keys = if (key in it.keys) it.keys - key else it.keys + key)
+            },
+        )
+    }
+
+    private fun savePlaylists(list: List<Playlist>) {
+        playlists = list
+        val array = JSONArray()
+        for (playlist in list) {
+            array.put(
+                JSONObject()
+                    .put("name", playlist.name)
+                    .put("songs", JSONArray(playlist.keys)),
+            )
+        }
+        saved.edit().putString("playlists", array.toString()).apply()
+    }
+
+    private fun readPlaylists(): List<Playlist> = runCatching {
+        val array = JSONArray(saved.getString("playlists", "[]"))
+        List(array.length()) { i ->
+            val item = array.getJSONObject(i)
+            val songs = item.getJSONArray("songs")
+            Playlist(item.getString("name"), List(songs.length()) { songs.getString(it) })
+        }
+    }.getOrDefault(emptyList())
 }

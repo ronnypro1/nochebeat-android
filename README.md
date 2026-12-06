@@ -5,14 +5,31 @@ Reproductor de música local con diseño neón. Versión para Android de
 
 **Estado:** en desarrollo.
 
+<p align="center"><img src="docs/demo.gif" alt="NocheBeat en un teléfono" width="300"></p>
+
+<p align="center">
+  <img src="docs/android-phone_songs.png" width="190">
+  <img src="docs/android-phone_lists.png" width="190">
+  <img src="docs/android-phone_eq.png" width="190">
+  <img src="docs/android-phone_settings.png" width="190">
+</p>
+
+<p align="center"><img src="docs/android-tablet.png" alt="NocheBeat en una tablet" width="640"></p>
+
+> Las imágenes son ilustraciones del diseño con canciones inventadas.
+
 ## Funciones
 
 - Muestra la música del dispositivo, con carátulas y buscador
 - Sigue sonando en segundo plano, con controles en la notificación y el bloqueo
 - Anterior, pausa, siguiente y barra de progreso
 - Aleatorio y repetir: no, lista o canción
-- Favoritos
-- Oculta audios de WhatsApp, grabaciones y tonos (se pueden mostrar desde el menú)
+- Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
+- 14 colores neón para elegir en Ajustes
+- Ecualizador de graves, medios y agudos, con ajustes rápidos
+- Visualizador que se mueve con el sonido, hecho en Rust sin pedir permiso de micrófono
+- Animaciones: carátula que late con los graves, corazón, botón de reproducir y cambios de pestaña
+- Oculta audios de WhatsApp, grabaciones y tonos (se pueden mostrar en Ajustes)
 - Diseño adaptado a teléfono y tablet
 
 ## Estructura

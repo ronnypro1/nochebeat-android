@@ -1,13 +1,25 @@
 package io.github.ronnypro1.nochebeat
 
 import android.util.Size
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +30,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -79,18 +96,45 @@ fun SongTexts(title: String, artist: String, color: Color, modifier: Modifier = 
     }
 }
 
-/** Corazón para marcar o quitar una canción de favoritos. */
+/** Corazón para marcar o quitar una canción de favoritos; al marcarlo da un saltito. */
 @Composable
 fun Heart(song: Song, preferences: Preferences) {
     val favorite = song.key in preferences.favorites
+    val pop = remember { Animatable(1f) }
+    var seen by remember { mutableStateOf(favorite) }
+    LaunchedEffect(favorite) {
+        // No anima al aparecer en la lista, solo cuando la persona lo toca.
+        if (favorite && !seen) {
+            pop.snapTo(0.55f)
+            pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
+        }
+        seen = favorite
+    }
     IconButton(onClick = { preferences.toggleFavorite(song.key) }, modifier = Modifier.size(40.dp)) {
         Icon(
             painterResource(if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart),
             if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-            Modifier.size(22.dp),
+            Modifier.size(22.dp).graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+            },
             tint = if (favorite) Accent else Muted,
         )
     }
+}
+
+/** La carátula cambia con un fundido al pasar de una canción a otra. */
+@Composable
+fun AnimatedCover(id: Long?, side: Dp, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = id,
+        transitionSpec = {
+            (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.92f)) togetherWith
+                fadeOut(tween(250))
+        },
+        modifier = modifier,
+        label = "cover",
+    ) { target -> Cover(target, side) }
 }
 
 @Composable
@@ -151,6 +195,7 @@ fun Controls(state: PlayerState, songs: List<Song>) {
         Control(R.drawable.ic_prev, "Anterior", Soft, state::previous)
         Box(
             Modifier
+                .then(if (state.playing) Modifier.pulsing() else Modifier)
                 .shadow(18.dp, CircleShape, ambientColor = Accent, spotColor = Accent)
                 .background(Accent, CircleShape),
         ) {
@@ -170,7 +215,13 @@ fun Controls(state: PlayerState, songs: List<Song>) {
 
 /** Parte inferior en el teléfono. */
 @Composable
-fun PlayerBar(state: PlayerState, songs: List<Song>, current: Song?, preferences: Preferences) {
+fun PlayerBar(
+    state: PlayerState,
+    songs: List<Song>,
+    current: Song?,
+    preferences: Preferences,
+    bars: State<FloatArray>,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -179,10 +230,17 @@ fun PlayerBar(state: PlayerState, songs: List<Song>, current: Song?, preferences
     ) {
         if (state.currentId != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Cover(state.currentId, 52.dp)
+                Box(Modifier.graphicsLayer {
+                    val beat = 1f + 0.06f * bassOf(bars.value)
+                    scaleX = beat
+                    scaleY = beat
+                }) { AnimatedCover(state.currentId, 52.dp) }
                 SongTexts(state.title, state.artist, Soft,
                     Modifier.weight(1f).padding(horizontal = 12.dp))
                 if (current != null) Heart(current, preferences)
+            }
+            if (preferences.showVisualizer) {
+                Visualizer(bars, Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp))
             }
         }
         SeekBar(state)
@@ -197,20 +255,49 @@ fun PlayerPanel(
     songs: List<Song>,
     current: Song?,
     preferences: Preferences,
+    bars: State<FloatArray>,
     modifier: Modifier = Modifier,
 ) {
+    val glow = Accent
+    BoxWithConstraints(modifier.background(Panel, RoundedCornerShape(24.dp)).padding(20.dp)) {
+    // La carátula se achica en pantallas bajas para que quepan los controles.
+    val side = (maxHeight - 310.dp).coerceIn(120.dp, 260.dp)
     Column(
-        modifier.background(Panel, RoundedCornerShape(24.dp)).padding(20.dp),
+        Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Cover(state.currentId, 260.dp, Modifier.padding(bottom = 16.dp))
+        Box(
+            Modifier
+                .padding(bottom = 16.dp)
+                .drawBehind {
+                    // Un halo detrás de la carátula que crece con los graves.
+                    val strength = bassOf(bars.value)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(glow.copy(alpha = 0.10f + 0.35f * strength), Color.Transparent),
+                            center = Offset(size.width / 2, size.height / 2),
+                            radius = size.minDimension * (0.62f + 0.18f * strength),
+                        ),
+                    )
+                }
+                .graphicsLayer {
+                    val beat = 1f + 0.035f * bassOf(bars.value)
+                    scaleX = beat
+                    scaleY = beat
+                },
+            contentAlignment = Alignment.Center,
+        ) { AnimatedCover(state.currentId, side) }
         Text(state.title.ifEmpty { "NocheBeat" }, color = Soft, fontSize = 20.sp,
-            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(state.artist.ifEmpty { "Toca una canción" }, color = Muted, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         if (current != null) Heart(current, preferences)
+        if (preferences.showVisualizer) {
+            Visualizer(bars, Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp))
+        }
         SeekBar(state)
         Controls(state, songs)
+    }
     }
 }

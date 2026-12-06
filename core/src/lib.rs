@@ -28,6 +28,103 @@ pub fn is_voice_note(folder: &str, name: &str) -> bool {
         || folder.split('/').any(|part| NOT_MUSIC.contains(&part))
 }
 
+/// Cuántas barras dibuja el visualizador.
+pub const BARS: usize = 24;
+
+/// Frecuencia de muestreo que se supone para repartir las barras.
+const RATE: f32 = 44_100.0;
+
+/// Transformada rápida de Fourier (tamaño potencia de 2), en el sitio.
+fn fft(re: &mut [f32], im: &mut [f32]) {
+    let n = re.len();
+    let mut j = 0;
+    for i in 1..n {
+        let mut bit = n >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j ^= bit;
+        if i < j {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let mut len = 2;
+    while len <= n {
+        let angle = -2.0 * std::f32::consts::PI / len as f32;
+        for start in (0..n).step_by(len) {
+            for k in 0..len / 2 {
+                let (sin, cos) = (angle * k as f32).sin_cos();
+                let (a, b) = (start + k, start + k + len / 2);
+                let tr = re[b] * cos - im[b] * sin;
+                let ti = re[b] * sin + im[b] * cos;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+        len <<= 1;
+    }
+}
+
+/// Altura (0 a 1) de `BARS` barras, de graves a agudos, para un trozo de audio mono.
+/// El tamaño del trozo debe ser potencia de 2; si no, o si es muy corto, todo en cero.
+pub fn bands(samples: &[f32]) -> [f32; BARS] {
+    let n = samples.len();
+    let mut out = [0.0; BARS];
+    if n < 64 || !n.is_power_of_two() {
+        return out;
+    }
+    let mut re: Vec<f32> = samples
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            // Ventana de Hann: evita que los bordes ensucien el espectro.
+            let w = 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / n as f32).cos();
+            s * w
+        })
+        .collect();
+    let mut im = vec![0.0; n];
+    fft(&mut re, &mut im);
+    let hz = RATE / n as f32; // ancho de cada casilla
+    let (low, high) = (40.0_f32, 16_000.0_f32);
+    for (band, value) in out.iter_mut().enumerate() {
+        // Barras repartidas en escala logarítmica, como oye el oído.
+        let from = low * (high / low).powf(band as f32 / BARS as f32);
+        let to = low * (high / low).powf((band + 1) as f32 / BARS as f32);
+        let first = ((from / hz).floor() as usize).max(1);
+        let last = ((to / hz).ceil() as usize).clamp(first + 1, n / 2);
+        let mut peak = 0.0_f32;
+        for k in first..last {
+            peak = peak.max((re[k] * re[k] + im[k] * im[k]).sqrt());
+        }
+        // Una onda a máxima fuerza da n/4 con la ventana; luego a decibelios.
+        let db = 20.0 * (peak / (n as f32 / 4.0) + 1e-9).log10();
+        *value = ((db + 60.0) / 60.0).clamp(0.0, 1.0);
+    }
+    out
+}
+
+/// Ganancia (dB) del ecualizador de tres controles en una frecuencia:
+/// graves a 100 Hz, medios a 1 kHz y agudos a 6 kHz, mezclados en escala logarítmica.
+pub fn eq_gain(low: f32, mid: f32, high: f32, hz: f32) -> f32 {
+    let points = [(100.0_f32, low), (1_000.0, mid), (6_000.0, high)];
+    let hz = hz.max(1.0);
+    if hz <= points[0].0 {
+        return low;
+    }
+    for pair in points.windows(2) {
+        let ((f0, g0), (f1, g1)) = (pair[0], pair[1]);
+        if hz <= f1 {
+            let t = (hz.ln() - f0.ln()) / (f1.ln() - f0.ln());
+            return g0 + (g1 - g0) * t;
+        }
+    }
+    high
+}
+
 /// Modos de repetición, en el mismo orden que en la versión de Linux.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -100,5 +197,42 @@ mod tests {
     fn unknown_numbers_fall_back_to_list() {
         assert_eq!(Mode::from_number(99), Mode::List);
         assert_eq!(Mode::from_number(-1), Mode::List);
+    }
+
+    #[test]
+    fn silence_has_no_bars() {
+        assert!(bands(&[0.0; 1024]).iter().all(|&v| v == 0.0));
+    }
+
+    #[test]
+    fn a_tone_lights_up_its_own_bar() {
+        let tone: Vec<f32> = (0..1024)
+            .map(|i| (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / RATE).sin() * 0.8)
+            .collect();
+        let bars = bands(&tone);
+        let top = (0..BARS).max_by(|&a, &b| bars[a].total_cmp(&bars[b])).unwrap();
+        // 1 kHz cae en la escala logarítmica entre 40 Hz y 16 kHz, hacia la mitad.
+        let from = 40.0 * (16_000.0_f32 / 40.0).powf(top as f32 / BARS as f32);
+        let to = 40.0 * (16_000.0_f32 / 40.0).powf((top + 1) as f32 / BARS as f32);
+        assert!(from <= 1100.0 && to >= 900.0, "barra {top}: {from}..{to} Hz");
+        assert!(bars[top] > 0.7);
+        assert!(bars[0] < 0.3 && bars[BARS - 1] < 0.3);
+    }
+
+    #[test]
+    fn bad_sizes_are_ignored() {
+        assert!(bands(&[0.5; 1000]).iter().all(|&v| v == 0.0));
+        assert!(bands(&[0.5; 16]).iter().all(|&v| v == 0.0));
+    }
+
+    #[test]
+    fn eq_gain_blends_the_three_controls() {
+        assert_eq!(eq_gain(7.0, 0.0, 1.0, 60.0), 7.0);
+        assert_eq!(eq_gain(7.0, 0.0, 1.0, 100.0), 7.0);
+        assert!(eq_gain(7.0, 0.0, 1.0, 1000.0).abs() < 1e-4);
+        assert!((eq_gain(7.0, 0.0, 1.0, 14000.0) - 1.0).abs() < 1e-4);
+        let between = eq_gain(6.0, 0.0, 0.0, 316.0); // a mitad de camino
+        assert!(between > 2.0 && between < 4.0);
+        assert_eq!(eq_gain(0.0, 0.0, 0.0, 500.0), 0.0);
     }
 }

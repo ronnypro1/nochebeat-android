@@ -1,14 +1,21 @@
 package io.github.ronnypro1.nochebeat
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
+import android.media.audiofx.Equalizer
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -21,15 +28,37 @@ import com.google.common.util.concurrent.ListenableFuture
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var equalizer: Equalizer? = null
+    private lateinit var saved: SharedPreferences
+
+    // Se guarda en un campo porque Android solo sostiene estos avisos de forma débil.
+    private val onSetting = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != null && key.startsWith("eq_")) applyEqualizer()
+    }
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        saved = getSharedPreferences("nochebeat", Context.MODE_PRIVATE)
+        // El audio pasa por SpectrumTap, que solo copia las muestras para el visualizador.
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf<AudioProcessor>(SpectrumTap()))
+                .build()
+        }
+        val player = ExoPlayer.Builder(this, renderers)
             .setAudioAttributes(AudioAttributes.DEFAULT, true) // pausa ante llamadas
             .setHandleAudioBecomingNoisy(true) // pausa al desconectar auriculares
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player.repeatMode = Player.REPEAT_MODE_ALL
+        attachEqualizer(player.audioSessionId)
+        saved.registerOnSharedPreferenceChangeListener(onSetting)
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -47,7 +76,39 @@ class PlaybackService : MediaSessionService() {
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
+    /** Ecualizador de Android sobre el sonido de este reproductor. */
+    private fun attachEqualizer(audioSession: Int) {
+        equalizer?.release()
+        equalizer = null
+        if (audioSession == C.AUDIO_SESSION_ID_UNSET || audioSession == 0) return
+        equalizer = runCatching { Equalizer(0, audioSession) }.getOrNull()
+        applyEqualizer()
+    }
+
+    /** Pasa graves, medios y agudos a las bandas que tenga este teléfono. */
+    private fun applyEqualizer() {
+        val effect = equalizer ?: return
+        runCatching {
+            val on = saved.getBoolean("eq_on", false)
+            effect.setEnabled(on)
+            if (!on) return@runCatching
+            val low = saved.getInt("eq_low", 0).toFloat()
+            val mid = saved.getInt("eq_mid", 0).toFloat()
+            val high = saved.getInt("eq_high", 0).toFloat()
+            val range = effect.bandLevelRange // milibelios: [mínimo, máximo]
+            for (band in 0 until effect.numberOfBands.toInt()) {
+                val hz = effect.getCenterFreq(band.toShort()) / 1000f // viene en milihercios
+                val level = (Core.equalizerGain(low, mid, high, hz) * 100).toInt()
+                    .coerceIn(range[0].toInt(), range[1].toInt())
+                effect.setBandLevel(band.toShort(), level.toShort())
+            }
+        }
+    }
+
     override fun onDestroy() {
+        saved.unregisterOnSharedPreferenceChangeListener(onSetting)
+        equalizer?.release()
+        equalizer = null
         session?.run {
             player.release()
             release()

@@ -1,10 +1,11 @@
 //! Puente con Kotlin (JNI). Los nombres deben coincidir con `Core.kt`.
 
 use jni::objects::{JObject, JString};
-use jni::sys::{jboolean, jint};
+use jni::objects::JFloatArray;
+use jni::sys::{jboolean, jfloat, jfloatArray, jint};
 use jni::JNIEnv;
 
-use crate::{is_voice_note, Mode};
+use crate::{bands, eq_gain, is_voice_note, Mode, BARS};
 
 #[no_mangle]
 pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_nextMode(
@@ -26,6 +27,34 @@ pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_isVoiceNote(
     let folder = text(&mut env, &folder);
     let name = text(&mut env, &name);
     is_voice_note(&folder, &name) as jboolean
+}
+
+/// Barras del visualizador para un trozo de audio mono; devuelve `BARS` números.
+#[no_mangle]
+pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_spectrum(
+    env: JNIEnv,
+    _this: JObject,
+    samples: JFloatArray,
+) -> jfloatArray {
+    let length = env.get_array_length(&samples).unwrap_or(0).max(0) as usize;
+    let mut buffer = vec![0.0_f32; length];
+    let _ = env.get_float_array_region(&samples, 0, &mut buffer);
+    let result = bands(&buffer);
+    let out = env.new_float_array(BARS as i32).expect("array");
+    let _ = env.set_float_array_region(&out, 0, &result);
+    out.into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_ronnypro1_nochebeat_Core_equalizerGain(
+    _env: JNIEnv,
+    _this: JObject,
+    low: jfloat,
+    mid: jfloat,
+    high: jfloat,
+    hz: jfloat,
+) -> jfloat {
+    eq_gain(low, mid, high, hz)
 }
 
 fn text(env: &mut JNIEnv, value: &JString) -> String {

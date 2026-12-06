@@ -1,8 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -19,7 +16,7 @@ android {
         targetSdk = 35
         // Minutos desde 1970: siempre sube, aunque se cambie de repositorio.
         versionCode = (System.currentTimeMillis() / 60_000).toInt()
-        versionName = "0.3.0"
+        versionName = "0.3.1"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -47,10 +44,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-}
-
-kotlin {
-    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
 dependencies {

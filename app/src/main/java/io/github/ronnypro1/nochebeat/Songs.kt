@@ -16,6 +16,8 @@ data class Song(
     val key: String,
     /** Audio de WhatsApp, grabación o tono. */
     val voice: Boolean,
+    /** Cuándo se añadió al dispositivo (segundos desde 1970). */
+    val added: Long,
 )
 
 fun songUri(id: Long): Uri =
@@ -30,6 +32,7 @@ fun loadSongs(context: Context): List<Song> {
         MediaStore.Audio.Media.DURATION,
         MediaStore.Audio.Media.RELATIVE_PATH,
         MediaStore.Audio.Media.DISPLAY_NAME,
+        MediaStore.Audio.Media.DATE_ADDED,
     )
     val songs = mutableListOf<Song>()
     context.contentResolver.query(
@@ -54,6 +57,7 @@ fun loadSongs(context: Context): List<Song> {
                 length = cursor.getLong(3),
                 key = folder + name,
                 voice = Core.isVoiceNote(folder, name),
+                added = cursor.getLong(6),
             )
         }
     }

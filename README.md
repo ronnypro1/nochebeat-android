@@ -24,6 +24,10 @@ Reproductor de música local con diseño neón. Versión para Android de
 - Sigue sonando en segundo plano, con controles en la notificación y el bloqueo
 - Anterior, pausa, siguiente y barra de progreso
 - Aleatorio y repetir: no, lista o canción
+- Al abrir, deja lista la última canción en el segundo donde se quedó
+- Cola de reproducción: saltar, subir, bajar o quitar canciones, y "Reproducir a continuación"
+- Ordenar por título, artista o más recientes
+- Temporizador para dormir (15, 30 o 60 minutos), también con la app cerrada
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
 - Color que cambia según la carátula de la canción, o 14 colores neón fijos para elegir en Ajustes
 - Pantalla grande del reproductor: toca o desliza hacia arriba la barra de abajo

@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.media.audiofx.Equalizer
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -33,7 +35,15 @@ class PlaybackService : MediaSessionService() {
 
     // Se guarda en un campo porque Android solo sostiene estos avisos de forma débil.
     private val onSetting = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "sleep_at") applySleep()
         if (key != null && key.startsWith("eq_")) applyEqualizer()
+    }
+
+    // Temporizador para dormir: vive aquí para que funcione con la app cerrada.
+    private val handler = Handler(Looper.getMainLooper())
+    private val sleepNow = Runnable {
+        session?.player?.pause()
+        saved.edit().putLong("sleep_at", 0L).apply()
     }
 
     override fun onCreate() {
@@ -59,6 +69,7 @@ class PlaybackService : MediaSessionService() {
         player.repeatMode = Player.REPEAT_MODE_ALL
         attachEqualizer(player.audioSessionId)
         saved.registerOnSharedPreferenceChangeListener(onSetting)
+        applySleep()
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -74,6 +85,12 @@ class PlaybackService : MediaSessionService() {
         val player = session?.player
         // Si está en pausa y se cierra la app, no queda nada funcionando.
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    private fun applySleep() {
+        handler.removeCallbacks(sleepNow)
+        val at = saved.getLong("sleep_at", 0L)
+        if (at > 0L) handler.postDelayed(sleepNow, (at - System.currentTimeMillis()).coerceAtLeast(0L))
     }
 
     /** Ecualizador de Android sobre el sonido de este reproductor. */
@@ -107,6 +124,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         saved.unregisterOnSharedPreferenceChangeListener(onSetting)
+        handler.removeCallbacks(sleepNow)
         equalizer?.release()
         equalizer = null
         session?.run {

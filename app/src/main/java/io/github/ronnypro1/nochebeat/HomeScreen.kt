@@ -57,18 +57,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val AudioPermission =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
-private val Sections = listOf("Canciones", "Favoritos", "Listas", "Ecualizador", "Ajustes")
+private val Sections = listOf("Canciones", "Favoritos", "Listas", "Cola", "Ecualizador", "Ajustes")
 private const val SONGS = 0
 private const val FAVORITES = 1
 private const val LISTS = 2
-private const val EQUALIZER = 3
-private const val SETTINGS = 4
+private const val QUEUE = 3
+private const val EQUALIZER = 4
+private const val SETTINGS = 5
 
 @Composable
 fun HomeScreen(preferences: Preferences) {
@@ -122,10 +124,37 @@ fun HomeScreen(preferences: Preferences) {
     var section by rememberSaveable { mutableStateOf(SONGS) }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
     val all = songs ?: emptyList()
-    val normal = all.filter { preferences.showVoice || !it.voice }
+    // Orden elegido: título (como viene), artista o las más recientes primero.
+    val ordered = remember(all, preferences.sort) {
+        when (preferences.sort) {
+            1 -> all.sortedWith(
+                compareBy<Song, String>(String.CASE_INSENSITIVE_ORDER) { it.artist }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+            )
+            2 -> all.sortedByDescending { it.added }
+            else -> all
+        }
+    }
+    val normal = ordered.filter { preferences.showVoice || !it.voice }
+    // Al abrir la app, deja lista la última canción en el segundo donde se quedó.
+    var restored by remember { mutableStateOf(false) }
+    LaunchedEffect(songs, state.attached) {
+        if (songs != null && state.attached && !restored) {
+            val index = normal.indexOfFirst { it.key == preferences.lastKey }
+            if (index >= 0) state.restore(normal, index, preferences.lastPosition)
+            restored = true
+        }
+    }
+    LaunchedEffect(restored) {
+        while (restored) {
+            delay(2000)
+            val song = all.firstOrNull { it.id == state.currentId }
+            if (song != null) preferences.saveLast(song.key, state.position())
+        }
+    }
     // Lo que se ve en la pestaña actual, y lo que se reproduce al tocar una canción.
     val visible = when (section) {
-        FAVORITES -> all.filter { it.key in preferences.favorites }
+        FAVORITES -> ordered.filter { it.key in preferences.favorites }
         LISTS -> {
             val byKey = all.associateBy { it.key }
             preferences.playlists.firstOrNull { it.name == openList }
@@ -164,6 +193,7 @@ fun HomeScreen(preferences: Preferences) {
                 ) { target ->
                     when (target) {
                         LISTS -> ListsScreen(all, state, preferences, openList) { openList = it }
+                        QUEUE -> QueueScreen(state)
                         EQUALIZER -> EqualizerScreen(preferences)
                         SETTINGS -> SettingsScreen(preferences)
                         else -> when {
@@ -176,7 +206,7 @@ fun HomeScreen(preferences: Preferences) {
                                 Message("Toca el corazón de una canción para guardarla aquí.")
                             visible.isEmpty() ->
                                 Message("No se encontró música en este dispositivo.")
-                            else -> SongList(visible, state, preferences)
+                            else -> SongList(visible, state, preferences, sortable = true)
                         }
                     }
                 }

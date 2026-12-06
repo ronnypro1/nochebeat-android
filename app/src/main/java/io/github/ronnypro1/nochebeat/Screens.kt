@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** Pestaña Listas: todas las listas, o las canciones de la que está abierta. */
@@ -207,6 +210,7 @@ fun SettingsScreen(preferences: Preferences) {
         SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
         SwitchRow("Mostrar audios y grabaciones", preferences.showVoice, preferences::changeShowVoice)
+        SleepTimer(preferences)
     }
 }
 
@@ -228,5 +232,32 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Soft, modifier = Modifier.weight(1f))
         Switch(checked, onChange)
+    }
+}
+
+/** Temporizador para dormir: pausa la música pasado un rato. */
+@Composable
+private fun SleepTimer(preferences: Preferences) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(preferences.sleepAt) {
+        while (preferences.sleepAt > 0L) {
+            now = System.currentTimeMillis()
+            if (now >= preferences.sleepAt) {
+                preferences.setSleep(0) // ya se pausó
+                break
+            }
+            delay(1000)
+        }
+    }
+    Text("Temporizador para dormir", color = Soft, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+    Row {
+        for (minutes in listOf(15, 30, 60)) Pill("$minutes min", false) { preferences.setSleep(minutes) }
+        Pill("Apagar", preferences.sleepAt == 0L) { preferences.setSleep(0) }
+    }
+    if (preferences.sleepAt > 0L) {
+        val left = ((preferences.sleepAt - now) / 1000).coerceAtLeast(0)
+        Text("La música se pausa en %d:%02d".format(left / 60, left % 60),
+            color = Accent, fontSize = 13.sp)
     }
 }

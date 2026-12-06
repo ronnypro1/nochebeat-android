@@ -32,18 +32,46 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+val SortNames = listOf("Título", "Artista", "Recientes")
+
 /** Buscador y lista de canciones; al tocar una, suena la lista desde ella. */
 @Composable
-fun SongList(songs: List<Song>, state: PlayerState, preferences: Preferences) {
+fun SongList(
+    songs: List<Song>,
+    state: PlayerState,
+    preferences: Preferences,
+    sortable: Boolean = false,
+) {
     var search by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            placeholder = { Text("Buscar canción o artista") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Buscar canción o artista") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            if (sortable) {
+                var sorting by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { sorting = true }) {
+                        Text(SortNames[preferences.sort] + " ▾")
+                    }
+                    DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                        SortNames.forEachIndexed { index, name ->
+                            DropdownMenuItem(
+                                text = { Text(name) },
+                                onClick = {
+                                    preferences.changeSort(index)
+                                    sorting = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
         val found = remember(songs, search) {
             val wanted = search.trim()
             songs.filter {
@@ -55,6 +83,7 @@ fun SongList(songs: List<Song>, state: PlayerState, preferences: Preferences) {
             items(found, key = { it.id }) { song ->
                 SongRow(
                     song = song,
+                    state = state,
                     playing = song.id == state.currentId,
                     sounding = state.playing,
                     preferences = preferences,
@@ -69,6 +98,7 @@ fun SongList(songs: List<Song>, state: PlayerState, preferences: Preferences) {
 @Composable
 private fun SongRow(
     song: Song,
+    state: PlayerState,
     playing: Boolean,
     sounding: Boolean,
     preferences: Preferences,
@@ -100,6 +130,20 @@ private fun SongRow(
                 Icon(painterResource(R.drawable.ic_more), "Listas", Modifier.size(22.dp), tint = Muted)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Reproducir a continuación") },
+                    onClick = {
+                        state.playNext(song)
+                        menu = false
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Añadir a la cola") },
+                    onClick = {
+                        state.enqueue(song)
+                        menu = false
+                    },
+                )
                 for (list in preferences.playlists) {
                     val inside = song.key in list.keys
                     DropdownMenuItem(

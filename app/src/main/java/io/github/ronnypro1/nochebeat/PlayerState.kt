@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -12,9 +13,20 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 
+/** Una canción de la cola de reproducción. */
+class QueueItem(val mediaId: Long?, val title: String, val artist: String)
+
 /** Lo que la pantalla necesita saber del reproductor, y sus botones. */
 class PlayerState {
     private var player: Player? = null
+
+    /** El reproductor ya está conectado. */
+    var attached by mutableStateOf(false)
+        private set
+    var queue by mutableStateOf<List<QueueItem>>(emptyList())
+        private set
+    var queueIndex by mutableIntStateOf(0)
+        private set
 
     var currentId by mutableStateOf<Long?>(null)
         private set
@@ -37,10 +49,22 @@ class PlayerState {
 
     fun attach(newPlayer: Player?) {
         player = newPlayer
-        newPlayer?.let(::refresh)
+        attached = newPlayer != null
+        if (newPlayer != null) refresh(newPlayer, true)
     }
 
-    fun refresh(from: Player) {
+    fun refresh(from: Player, rebuildQueue: Boolean = false) {
+        if (rebuildQueue) {
+            queue = List(from.mediaItemCount) { i ->
+                val item = from.getMediaItemAt(i)
+                QueueItem(
+                    item.mediaId.toLongOrNull(),
+                    item.mediaMetadata.title?.toString() ?: "",
+                    item.mediaMetadata.artist?.toString() ?: "",
+                )
+            }
+        }
+        queueIndex = from.currentMediaItemIndex
         val item = from.currentMediaItem
         currentId = item?.mediaId?.toLongOrNull()
         title = item?.mediaMetadata?.title?.toString() ?: ""
@@ -59,6 +83,39 @@ class PlayerState {
         player.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
         player.prepare()
         player.play()
+    }
+
+    /** Deja lista la última canción, en pausa y en el segundo donde se quedó. */
+    fun restore(songs: List<Song>, index: Int, position: Long) {
+        val player = player ?: return
+        if (player.mediaItemCount > 0) return
+        player.setMediaItems(songs.map { it.toMediaItem() }, index, position)
+        player.prepare()
+    }
+
+    fun playNext(song: Song) {
+        val player = player ?: return
+        if (player.mediaItemCount == 0) play(listOf(song), 0)
+        else player.addMediaItem(player.currentMediaItemIndex + 1, song.toMediaItem())
+    }
+
+    fun enqueue(song: Song) {
+        val player = player ?: return
+        if (player.mediaItemCount == 0) play(listOf(song), 0) else player.addMediaItem(song.toMediaItem())
+    }
+
+    fun jump(index: Int) {
+        val player = player ?: return
+        player.seekToDefaultPosition(index)
+        player.play()
+    }
+
+    fun removeAt(index: Int) {
+        player?.removeMediaItem(index)
+    }
+
+    fun move(from: Int, to: Int) {
+        player?.moveMediaItem(from, to)
     }
 
     fun toggle(songs: List<Song>) {
@@ -116,7 +173,7 @@ fun rememberPlayerState(): PlayerState {
                 val controller = future.get()
                 controller.addListener(object : Player.Listener {
                     override fun onEvents(player: Player, events: Player.Events) {
-                        state.refresh(player)
+                        state.refresh(player, events.contains(Player.EVENT_TIMELINE_CHANGED))
                     }
                 })
                 state.attach(controller)

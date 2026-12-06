@@ -3,6 +3,7 @@ package io.github.ronnypro1.nochebeat
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -37,6 +38,17 @@ class Preferences(context: Context) {
     var treble by mutableIntStateOf(saved.getInt("eq_high", 0))
         private set
 
+    /** Cómo se ordenan las canciones: 0 título, 1 artista, 2 recientes. */
+    var sort by mutableIntStateOf(saved.getInt("sort", 0))
+        private set
+
+    /** Hora (en milisegundos) en que se pausa la música; 0 si no hay temporizador. */
+    var sleepAt by mutableLongStateOf(saved.getLong("sleep_at", 0L))
+        private set
+
+    val lastKey: String? get() = saved.getString("last_key", null)
+    val lastPosition: Long get() = saved.getLong("last_pos", 0L)
+
     var playlists by mutableStateOf(readPlaylists())
         private set
 
@@ -65,6 +77,21 @@ class Preferences(context: Context) {
     fun changeVisualizer(show: Boolean) {
         showVisualizer = show
         saved.edit().putBoolean("visualizer", show).apply()
+    }
+
+    fun changeSort(value: Int) {
+        sort = value
+        saved.edit().putInt("sort", value).apply()
+    }
+
+    /** Pausa la música dentro de [minutes] minutos; 0 quita el temporizador. */
+    fun setSleep(minutes: Int) {
+        sleepAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
+        saved.edit().putLong("sleep_at", sleepAt).apply()
+    }
+
+    fun saveLast(key: String, position: Long) {
+        saved.edit().putString("last_key", key).putLong("last_pos", position).apply()
     }
 
     fun changeCoverTheme(on: Boolean) {

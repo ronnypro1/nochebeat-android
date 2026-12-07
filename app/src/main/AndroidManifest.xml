@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Solo para preguntar a GitHub si hay una versión nueva. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Instalar la actualización descargada dentro de la app. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Mostrar los controles en la notificación (Android 13 o posterior). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Ecualizador. -->
@@ -30,6 +32,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <service
             android:name=".PlaybackService"
             android:exported="true"

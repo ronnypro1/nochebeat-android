@@ -13,6 +13,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -35,6 +37,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +47,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,7 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -300,21 +308,80 @@ private fun Message(text: String, button: String? = null, onClick: () -> Unit = 
 @Composable
 private fun UpdateBanner(release: Release, onLater: () -> Unit) {
     val context = LocalContext.current
-    Row(
+    val scope = rememberCoroutineScope()
+    // 0 = aviso, 1 = descargando, 2 = listo para instalar, 3 = falló
+    var phase by remember { mutableIntStateOf(0) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var apk by remember { mutableStateOf<java.io.File?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+
+    fun start() {
+        if (release.apk == null) {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page)))
+            return
+        }
+        phase = 1
+        progress = 0f
+        job = scope.launch {
+            try {
+                val file = downloadApk(context, release) { progress = it }
+                apk = file
+                phase = 2
+                installApk(context, file)
+            } catch (e: CancellationException) {
+                phase = 0
+                throw e
+            } catch (e: Exception) {
+                phase = 3
+            }
+        }
+    }
+
+    Column(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Accent.copy(alpha = 0.18f))
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     ) {
-        Text("Hay una versión nueva: ${release.version}", color = Soft, fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f))
-        TextButton(onClick = {
-            val link = release.apk ?: release.page
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-        }) { Text("Descargar", color = Accent) }
-        TextButton(onClick = onLater) { Text("Luego", color = Muted) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when (phase) {
+                    1 -> if (progress >= 0) "Descargando ${release.version}… ${(progress * 100).toInt()}%"
+                         else "Descargando ${release.version}…"
+                    2 -> "Lista la versión ${release.version}"
+                    3 -> "No se pudo descargar"
+                    else -> "Hay una versión nueva: ${release.version}"
+                },
+                color = Soft, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+            )
+            when (phase) {
+                1 -> TextButton(onClick = { job?.cancel() }) { Text("Cancelar", color = Muted) }
+                2 -> TextButton(onClick = { apk?.let { installApk(context, it) } }) {
+                    Text("Instalar", color = Accent)
+                }
+                3 -> TextButton(onClick = { start() }) { Text("Reintentar", color = Accent) }
+                else -> TextButton(onClick = { start() }) { Text("Descargar", color = Accent) }
+            }
+            if (phase != 1) TextButton(onClick = onLater) { Text("Luego", color = Muted) }
+        }
+        if (phase == 1) {
+            val shown by animateFloatAsState(progress.coerceAtLeast(0f), tween(200), label = "download")
+            if (progress >= 0) {
+                LinearProgressIndicator(
+                    progress = { shown },
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 10.dp, top = 2.dp)
+                        .height(6.dp).clip(CircleShape),
+                    color = Accent, trackColor = Accent.copy(alpha = 0.2f),
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 10.dp, top = 2.dp)
+                        .height(6.dp).clip(CircleShape),
+                    color = Accent, trackColor = Accent.copy(alpha = 0.2f),
+                )
+            }
+        }
     }
 }

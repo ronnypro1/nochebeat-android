@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Minutos desde 1970: siempre sube, aunque se cambie de repositorio.
         versionCode = (System.currentTimeMillis() / 60_000).toInt()
-        versionName = "0.7.1"
+        versionName = "0.7.2"
         ndk { abiFilters += "arm64-v8a" }
     }
 

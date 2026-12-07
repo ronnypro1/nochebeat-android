@@ -215,6 +215,9 @@ fun SettingsScreen(preferences: Preferences) {
         SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
         SwitchRow("Mostrar audios y grabaciones", preferences.showVoice, preferences::changeShowVoice)
+        SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)
+        Text("Para las canciones que no traen letra. Envía el título y el artista a lrclib.net.",
+            color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         SwitchRow("Avisar de versiones nuevas", preferences.checkUpdates, preferences::changeCheckUpdates)
         UpdateCheck()
         SleepTimer(preferences)

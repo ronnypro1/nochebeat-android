@@ -35,6 +35,10 @@ class Preferences(context: Context) {
     var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
         private set
 
+    /** Buscar en internet la letra de las canciones que no la traen. Apagado por defecto. */
+    var onlineLyrics by mutableStateOf(saved.getBoolean("online_lyrics", false))
+        private set
+
     var equalizerOn by mutableStateOf(saved.getBoolean("eq_on", false))
         private set
 
@@ -85,6 +89,11 @@ class Preferences(context: Context) {
     fun changeVisualizer(show: Boolean) {
         showVisualizer = show
         saved.edit().putBoolean("visualizer", show).apply()
+    }
+
+    fun changeOnlineLyrics(on: Boolean) {
+        onlineLyrics = on
+        saved.edit().putBoolean("online_lyrics", on).apply()
     }
 
     fun changeCheckUpdates(on: Boolean) {

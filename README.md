@@ -42,6 +42,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Muestra la música del dispositivo, con carátulas y buscador
 - Sigue sonando en segundo plano, con controles en la notificación y el bloqueo
 - Anterior, pausa, siguiente y barra de progreso
+- Letras: las que trae el archivo (MP3) o, si lo activas, buscadas en internet con [LRCLIB](https://github.com/tranxuanthang/lrclib); con tiempos, la línea que suena se resalta y puedes tocar una para saltar a ella
 - Aleatorio y repetir: no, lista o canción
 - Al abrir, deja lista la última canción en el segundo donde se quedó
 - Cola de reproducción: saltar, subir, bajar o quitar canciones, y "Reproducir a continuación"

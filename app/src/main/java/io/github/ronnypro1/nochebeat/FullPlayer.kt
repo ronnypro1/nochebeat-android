@@ -22,6 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -105,6 +111,7 @@ fun FullPlayer(
 ) {
     BackHandler(onBack = sheet::close)
     val glow = Accent
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
@@ -132,10 +139,21 @@ fun FullPlayer(
             }
             Text("Reproduciendo", color = Muted, textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f))
-            Spacer(Modifier.size(48.dp))
+            IconButton(onClick = { showLyrics = !showLyrics }) {
+                Icon(painterResource(R.drawable.ic_lyrics), "Letra",
+                    tint = if (showLyrics) Accent else Soft)
+            }
         }
-        BoxWithConstraints(
-            Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
+        AnimatedContent(
+            showLyrics,
+            Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+            label = "lyrics",
+        ) { lyricsShown ->
+        if (lyricsShown) {
+            LyricsPanel(state, current, preferences, Modifier.fillMaxSize().padding(vertical = 12.dp))
+        } else BoxWithConstraints(
+            Modifier.fillMaxSize().padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             val side = minOf(maxWidth, maxHeight).coerceAtLeast(120.dp)
@@ -158,6 +176,7 @@ fun FullPlayer(
                     },
                 contentAlignment = Alignment.Center,
             ) { AnimatedCover(state.currentId, side) }
+        }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

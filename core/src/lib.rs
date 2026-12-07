@@ -46,7 +46,15 @@ pub fn is_voice_note(folder: &str, name: &str) -> bool {
     // WhatsApp nombra así sus audios: AUD-20260101-WA0001, PTT-20260101-WA0002
     let from_chat =
         (name.starts_with("aud-") || name.starts_with("ptt-")) && name.contains("-wa");
+    // Audios bajados de TikTok y similares: carpetas o nombres típicos.
+    let from_app = ["tiktok", "musically", "snaptik", "ssstik"]
+        .iter()
+        .any(|app| folder.contains(app))
+        || ["tiktok", "snaptik", "ssstik", "tikmate", "musicaldown", "original sound", "sonido original"]
+            .iter()
+            .any(|start| name.starts_with(start));
     from_chat
+        || from_app
         || folder.contains("whatsapp")
         || folder.split('/').any(|part| NOT_MUSIC.contains(&part))
 }
@@ -207,6 +215,16 @@ mod tests {
         assert!(is_voice_note("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/", "x.mp3"));
         assert!(is_voice_note("MIUI/sound_recorder/call_rec/", "llamada.mp3"));
         assert!(is_voice_note("Recordings/", "nota.m4a"));
+    }
+
+    #[test]
+    fn tiktok_audios_are_detected() {
+        assert!(is_voice_note("Download/TikTok/", "7123456789.mp3"));
+        assert!(is_voice_note("Music/", "tiktok_abc123.mp3"));
+        assert!(is_voice_note("Download/", "snaptik_video.mp3"));
+        assert!(is_voice_note("Music/", "Original sound - usuario.mp3"));
+        assert!(is_voice_note("Music/", "Sonido original - usuario.m4a"));
+        assert!(!is_voice_note("Music/", "TiK ToK.mp3"));
     }
 
     #[test]

@@ -70,6 +70,25 @@ class PlaybackService : MediaSessionService() {
         attachEqualizer(player.audioSessionId)
         saved.registerOnSharedPreferenceChangeListener(onSetting)
         applySleep()
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_MEDIA_METADATA_CHANGED,
+                    )
+                ) {
+                    val item = player.currentMediaItem ?: return
+                    NowPlayingWidget.publish(
+                        this@PlaybackService,
+                        item.mediaId.toLongOrNull(),
+                        item.mediaMetadata.title?.toString() ?: "",
+                        item.mediaMetadata.artist?.toString() ?: "",
+                        player.isPlaying,
+                    )
+                }
+            }
+        })
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )

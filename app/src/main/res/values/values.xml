@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NocheBeat</string>
+    <string name="widget_description">Controla la música desde la pantalla de inicio</string>
     <color name="base">#0C0714</color>
     <style name="Theme.NocheBeat" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/base</item>

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -210,6 +211,9 @@ private fun GainSlider(name: String, value: Int, onChange: (Int) -> Unit) {
 /** Pestaña Ajustes: color y opciones. */
 @Composable
 fun SettingsScreen(preferences: Preferences) {
+    val context = LocalContext.current
+    // Que el widget estrene el color de acento elegido.
+    LaunchedEffect(preferences.accentChoice) { NowPlayingWidget.update(context) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Color fijo", color = Soft, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 4.dp))
@@ -261,6 +265,21 @@ fun SettingsScreen(preferences: Preferences) {
         if (preferences.showVisualizer) {
             ChipRow("Forma", VisualShapes, preferences.visualShape, preferences::changeVisualShape)
             ChipRow("Color de las barras", VisualColors, preferences.visualColor, preferences::changeVisualColor)
+        }
+        SwitchRow("Widget en la pantalla de inicio", preferences.widgetOn) {
+            preferences.changeWidget(it)
+            NowPlayingWidget.setEnabled(context, it)
+        }
+        if (preferences.widgetOn) {
+            TextButton(onClick = {
+                if (!NowPlayingWidget.requestPin(context)) {
+                    Toast.makeText(
+                        context,
+                        "Mantén pulsada la pantalla de inicio y elige Widgets > NocheBeat",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }) { Text("Añadir a la pantalla de inicio") }
         }
         SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
         SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)

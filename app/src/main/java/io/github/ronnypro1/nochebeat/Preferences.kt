@@ -40,6 +40,10 @@ class Preferences(context: Context) {
     var visualColor by mutableStateOf(saved.getInt("visual_color", 1))
         private set
 
+    /** Widget de la pantalla de inicio disponible (encendido por defecto). */
+    var widgetOn by mutableStateOf(saved.getBoolean("widget_on", true))
+        private set
+
     var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
         private set
 
@@ -126,6 +130,11 @@ class Preferences(context: Context) {
     fun changeVisualColor(color: Int) {
         visualColor = color
         saved.edit().putInt("visual_color", color).apply()
+    }
+
+    fun changeWidget(on: Boolean) {
+        widgetOn = on
+        saved.edit().putBoolean("widget_on", on).apply()
     }
 
     fun changeVisualizer(show: Boolean) {

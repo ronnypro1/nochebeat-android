@@ -77,14 +77,15 @@ private val AudioPermission =
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
 private val Sections =
-    listOf("Canciones", "Favoritos", "Audios", "Listas", "Cola", "Ecualizador", "Ajustes")
+    listOf("Canciones", "Álbumes", "Favoritos", "Audios", "Listas", "Cola", "Ecualizador", "Ajustes")
 private const val SONGS = 0
-private const val FAVORITES = 1
-private const val AUDIOS = 2
-private const val LISTS = 3
-private const val QUEUE = 4
-private const val EQUALIZER = 5
-private const val SETTINGS = 6
+private const val ALBUMS = 1
+private const val FAVORITES = 2
+private const val AUDIOS = 3
+private const val LISTS = 4
+private const val QUEUE = 5
+private const val EQUALIZER = 6
+private const val SETTINGS = 7
 
 @Composable
 fun HomeScreen(preferences: Preferences) {
@@ -141,6 +142,7 @@ fun HomeScreen(preferences: Preferences) {
     }
     var section by rememberSaveable { mutableStateOf(SONGS) }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
+    var openAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
     val all = songs ?: emptyList()
     // Orden elegido: título (como viene), artista o las más recientes primero.
     val ordered = remember(all, preferences.sort) {
@@ -178,6 +180,7 @@ fun HomeScreen(preferences: Preferences) {
     }
     // Lo que se ve en la pestaña actual, y lo que se reproduce al tocar una canción.
     val visible = when (section) {
+        ALBUMS -> if (openAlbum != null) normal.filter { it.albumId == openAlbum } else normal
         FAVORITES -> ordered.filter { it.key in preferences.favorites }
         AUDIOS -> ordered.filter { it.voice }
         LISTS -> {
@@ -236,6 +239,8 @@ fun HomeScreen(preferences: Preferences) {
                                 Message("No hay audios de chat, grabaciones ni sonidos de TikTok.")
                             visible.isEmpty() ->
                                 Message("No se encontró música en este dispositivo.")
+                            target == ALBUMS ->
+                                AlbumsScreen(normal, state, preferences, openAlbum) { openAlbum = it }
                             else -> SongList(visible, state, preferences, sortable = true)
                         }
                     }

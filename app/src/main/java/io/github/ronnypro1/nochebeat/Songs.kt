@@ -18,6 +18,9 @@ data class Song(
     val voice: Boolean,
     /** Cuándo se añadió al dispositivo (segundos desde 1970). */
     val added: Long,
+    /** Álbum al que pertenece (0 si no tiene). */
+    val albumId: Long,
+    val album: String,
 )
 
 fun songUri(id: Long): Uri =
@@ -33,6 +36,8 @@ fun loadSongs(context: Context): List<Song> {
         MediaStore.Audio.Media.RELATIVE_PATH,
         MediaStore.Audio.Media.DISPLAY_NAME,
         MediaStore.Audio.Media.DATE_ADDED,
+        MediaStore.Audio.Media.ALBUM_ID,
+        MediaStore.Audio.Media.ALBUM,
     )
     val songs = mutableListOf<Song>()
     context.contentResolver.query(
@@ -58,6 +63,10 @@ fun loadSongs(context: Context): List<Song> {
                 key = folder + name,
                 voice = Core.isVoiceNote(folder, name),
                 added = cursor.getLong(6),
+                albumId = cursor.getLong(7),
+                album = cursor.getString(8)
+                    ?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING && it != "<unknown>" }
+                    ?: "Sin álbum",
             )
         }
     }

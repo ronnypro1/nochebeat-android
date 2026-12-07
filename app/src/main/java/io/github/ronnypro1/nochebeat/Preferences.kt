@@ -32,6 +32,10 @@ class Preferences(context: Context) {
     var dismissedUpdate by mutableStateOf(saved.getString("dismissed_update", "") ?: "")
         private set
 
+    /** Diseño del visualizador: 0 barras, 1 colores, 2 espejo, 3 anillo. */
+    var visualStyle by mutableStateOf(saved.getInt("visual_style", 1))
+        private set
+
     var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
         private set
 
@@ -92,6 +96,11 @@ class Preferences(context: Context) {
     fun changeShowVoice(show: Boolean) {
         showVoice = show
         saved.edit().putBoolean("show_voice", show).apply()
+    }
+
+    fun changeVisualStyle(style: Int) {
+        visualStyle = style
+        saved.edit().putInt("visual_style", style).apply()
     }
 
     fun changeVisualizer(show: Boolean) {

@@ -11,6 +11,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,6 +57,7 @@ fun SongList(
     sortable: Boolean = false,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    val delete = rememberSongDeleter(state, preferences)
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -88,6 +103,7 @@ fun SongList(
                     sounding = state.playing,
                     preferences = preferences,
                     onClick = { state.play(songs, songs.indexOf(song)) },
+                    onDelete = delete,
                     modifier = Modifier.animateItem(),
                 )
             }
@@ -103,10 +119,12 @@ private fun SongRow(
     sounding: Boolean,
     preferences: Preferences,
     onClick: () -> Unit,
+    onDelete: (Song) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
     Row(
         modifier
             .fillMaxWidth()
@@ -129,42 +147,18 @@ private fun SongRow(
             IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
                 Icon(painterResource(R.drawable.ic_more), "Listas", Modifier.size(22.dp), tint = Muted)
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Reproducir a continuación") },
-                    onClick = {
-                        state.playNext(song)
-                        menu = false
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Añadir a la cola") },
-                    onClick = {
-                        state.enqueue(song)
-                        menu = false
-                    },
-                )
-                for (list in preferences.playlists) {
-                    val inside = song.key in list.keys
-                    DropdownMenuItem(
-                        text = {
-                            Text(if (inside) "Quitar de «${list.name}»" else "Añadir a «${list.name}»")
-                        },
-                        onClick = {
-                            preferences.toggleInPlaylist(list.name, song.key)
-                            menu = false
-                        },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("Nueva lista…") },
-                    onClick = {
-                        menu = false
-                        naming = true
-                    },
-                )
-            }
         }
+    }
+    if (menu) {
+        SongSheet(
+            song, state, preferences,
+            onNewList = { menu = false; naming = true },
+            onDelete = { menu = false; confirming = true },
+            onClose = { menu = false },
+        )
+    }
+    if (confirming) {
+        ConfirmDeleteDialog(song, onConfirm = { confirming = false; onDelete(song) }, onCancel = { confirming = false })
     }
     if (naming) {
         NameDialog(
@@ -204,5 +198,112 @@ fun NameDialog(title: String, onDone: (String) -> Boolean, onCancel: () -> Unit)
             TextButton(onClick = { if (!onDone(name)) failed = true }) { Text("Crear") }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar") } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SongSheet(
+    song: Song,
+    state: PlayerState,
+    preferences: Preferences,
+    onNewList: () -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        containerColor = lerp(Base, Accent, 0.08f),
+        contentColor = Soft,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(song.id, 56.dp)
+                SongTexts(song.title, song.artist, Soft, Modifier.weight(1f).padding(start = 14.dp))
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Soft.copy(alpha = 0.12f))
+            SheetAction(R.drawable.ic_next, "Reproducir a continuación") {
+                state.playNext(song); onClose()
+            }
+            SheetAction(R.drawable.ic_playlist_add, "Añadir a la cola") {
+                state.enqueue(song); onClose()
+            }
+            val favorite = song.key in preferences.favorites
+            SheetAction(
+                if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart,
+                if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+            ) { preferences.toggleFavorite(song.key); onClose() }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Soft.copy(alpha = 0.12f))
+            Text("Listas", color = Muted, fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            for (list in preferences.playlists) {
+                val inside = song.key in list.keys
+                SheetAction(
+                    if (inside) R.drawable.ic_remove else R.drawable.ic_playlist_add,
+                    if (inside) "Quitar de «${list.name}»" else "Añadir a «${list.name}»",
+                ) { preferences.toggleInPlaylist(list.name, song.key); onClose() }
+            }
+            SheetAction(R.drawable.ic_add, "Nueva lista…", onClick = onNewList)
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Soft.copy(alpha = 0.12f))
+            SheetAction(R.drawable.ic_delete, "Eliminar del dispositivo", Danger, onClick = onDelete)
+        }
+    }
+}
+
+private val Danger = Color(0xFFFF5C6C)
+
+@Composable
+private fun SheetAction(icon: Int, text: String, color: Color = Soft, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = if (color == Soft) Accent else color)
+        Text(text, color = color, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp))
+    }
+}
+
+/** Pregunta antes de borrar; Android pedirá además su propio permiso. */
+@Composable
+private fun ConfirmDeleteDialog(song: Song, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val what = if (song.voice) "este audio" else "esta canción"
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = lerp(Base, Accent, 0.08f),
+        shape = RoundedCornerShape(28.dp),
+        icon = {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(Danger.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(28.dp), tint = Danger) }
+        },
+        title = {
+            Text("¿Eliminar $what?", color = Soft, fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        },
+        text = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(song.title, color = Soft, fontWeight = FontWeight.Bold, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(song.artist, color = Muted, fontSize = 13.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Se borrará del dispositivo y no se puede deshacer.",
+                    color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = Danger, contentColor = Color.White),
+            ) { Text("Eliminar") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar", color = Soft) } },
     )
 }

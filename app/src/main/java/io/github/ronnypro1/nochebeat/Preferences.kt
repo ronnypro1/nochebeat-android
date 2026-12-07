@@ -97,6 +97,22 @@ class Preferences(context: Context) {
         saved.edit().putStringSet("favorites", favorites).apply()
     }
 
+    /** Canciones borradas en esta sesión, para quitarlas de las listas al instante. */
+    var removedIds by mutableStateOf(setOf<Long>())
+        private set
+
+    /** Olvida una canción borrada del dispositivo: favoritos, listas y pantallas. */
+    fun forget(song: Song) {
+        removedIds = removedIds + song.id
+        if (song.key in favorites) {
+            favorites = favorites - song.key
+            saved.edit().putStringSet("favorites", favorites).apply()
+        }
+        if (playlists.any { song.key in it.keys }) {
+            savePlaylists(playlists.map { it.copy(keys = it.keys - song.key) })
+        }
+    }
+
     fun changeShowVoice(show: Boolean) {
         showVoice = show
         saved.edit().putBoolean("show_voice", show).apply()

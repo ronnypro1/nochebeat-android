@@ -56,6 +56,8 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Ecualizador de graves, medios y agudos, con ajustes rápidos
 - Visualizador que se mueve con el sonido, hecho en Rust sin pedir permiso de micrófono, con barras finas, bloques o anillo alrededor de la carátula, y 4 colores (el tuyo, degradado, arcoíris o por altura), a elegir en Ajustes
 - Eliminar canciones y audios del dispositivo desde el menú de los tres puntos, con confirmación y el permiso de Android
+- Widget para la pantalla de inicio con carátula, título y botones anterior, reproducir y siguiente (se puede activar o apagar en Ajustes)
+- Buscador en forma de píldora y orden por título, artista o recientes con botones
 - Sección Álbumes: cuadrícula con carátula, número de canciones y botón de reproducir
 - Animaciones: carátula que late con los graves, corazón, botón de reproducir y cambios de pestaña
 - Separa los audios de WhatsApp, TikTok, las grabaciones y los tonos en su propia sección «Audios» (se pueden incluir también en Canciones desde Ajustes)

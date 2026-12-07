@@ -25,9 +25,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -59,31 +63,27 @@ fun SongList(
     var search by rememberSaveable { mutableStateOf("") }
     val delete = rememberSongDeleter(state, preferences)
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("Buscar canción o artista") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            if (sortable) {
-                var sorting by remember { mutableStateOf(false) }
-                Box {
-                    TextButton(onClick = { sorting = true }) {
-                        Text(SortNames[preferences.sort] + " ▾")
-                    }
-                    DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
-                        SortNames.forEachIndexed { index, name ->
-                            DropdownMenuItem(
-                                text = { Text(name) },
-                                onClick = {
-                                    preferences.changeSort(index)
-                                    sorting = false
-                                },
-                            )
-                        }
-                    }
+        SearchField(search, { search = it })
+        if (sortable) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Ordenar por", color = Muted, fontSize = 13.sp)
+                SortNames.forEachIndexed { index, name ->
+                    val on = preferences.sort == index
+                    Text(
+                        name,
+                        color = if (on) OnAccent else Soft,
+                        fontSize = 13.sp,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (on) Accent else Soft.copy(alpha = 0.08f))
+                            .clickable { preferences.changeSort(index) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
                 }
             }
         }
@@ -94,7 +94,7 @@ fun SongList(
                     it.artist.contains(wanted, ignoreCase = true)
             }
         }
-        LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
             items(found, key = { it.id }) { song ->
                 SongRow(
                     song = song,
@@ -305,5 +305,42 @@ private fun ConfirmDeleteDialog(song: Song, onConfirm: () -> Unit, onCancel: () 
             ) { Text("Eliminar") }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar", color = Soft) } },
+    )
+}
+
+/** Cajita de búsqueda en forma de píldora, con lupa y una X para borrar. */
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = TextStyle(color = Soft, fontSize = 16.sp),
+        cursorBrush = SolidColor(Accent),
+        modifier = Modifier.fillMaxWidth(),
+        decorationBox = { field ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Soft.copy(alpha = 0.08f))
+                    .padding(start = 16.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_search), null, Modifier.size(20.dp), tint = Accent)
+                Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text("Buscar canción o artista", color = Muted, fontSize = 16.sp, maxLines = 1)
+                    }
+                    field()
+                }
+                if (value.isNotEmpty()) {
+                    IconButton(onClick = { onChange("") }, modifier = Modifier.size(36.dp)) {
+                        Icon(painterResource(R.drawable.ic_close), "Borrar", Modifier.size(18.dp), tint = Muted)
+                    }
+                }
+            }
+        },
     )
 }

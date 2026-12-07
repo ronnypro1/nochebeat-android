@@ -66,7 +66,7 @@ import kotlinx.coroutines.withContext
 
 /** Carátula de la canción; si no tiene, el logo. */
 @Composable
-fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier) {
+fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = false) {
     val context = LocalContext.current
     val pixels = if (side > 100.dp) 640 else 128
     val picture by produceState<ImageBitmap?>(null, id, pixels) {
@@ -81,7 +81,7 @@ fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier) {
             }
         }
     }
-    val shape = RoundedCornerShape(side / 8)
+    val shape = if (round) CircleShape else RoundedCornerShape(side / 8)
     val image = picture
     if (image != null) {
         Image(image, null, modifier.size(side).clip(shape), contentScale = ContentScale.Crop)
@@ -129,7 +129,7 @@ fun Heart(song: Song, preferences: Preferences) {
 
 /** La carátula cambia con un fundido al pasar de una canción a otra. */
 @Composable
-fun AnimatedCover(id: Long?, side: Dp, modifier: Modifier = Modifier) {
+fun AnimatedCover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = false) {
     AnimatedContent(
         targetState = id,
         transitionSpec = {
@@ -138,7 +138,7 @@ fun AnimatedCover(id: Long?, side: Dp, modifier: Modifier = Modifier) {
         },
         modifier = modifier,
         label = "cover",
-    ) { target -> Cover(target, side) }
+    ) { target -> Cover(target, side, round = round) }
 }
 
 @Composable
@@ -258,7 +258,7 @@ fun PlayerBar(
                 if (current != null) Heart(current, preferences)
             }
             if (preferences.showVisualizer) {
-                Visualizer(bars, Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp))
+                Visualizer(bars, Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp), preferences.visualStyle)
             }
             }
         }
@@ -312,7 +312,11 @@ fun PlayerPanel(
                     scaleY = beat
                 },
             contentAlignment = Alignment.Center,
-        ) { AnimatedCover(state.currentId, side) }
+        ) {
+            if (preferences.showVisualizer && preferences.visualStyle == RING) {
+                RingCover(state.currentId, side, bars)
+            } else AnimatedCover(state.currentId, side)
+        }
         Text(state.title.ifEmpty { "NocheBeat" }, color = Soft, fontSize = 20.sp,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(state.artist.ifEmpty { "Toca una canción" }, color = Muted, maxLines = 1,
@@ -325,7 +329,7 @@ fun PlayerPanel(
             }
         }
         if (preferences.showVisualizer) {
-            Visualizer(bars, Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp))
+            Visualizer(bars, Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp), preferences.visualStyle)
         }
         SeekBar(state)
         Controls(state, songs)

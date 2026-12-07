@@ -175,7 +175,11 @@ fun FullPlayer(
                         scaleY = beat
                     },
                 contentAlignment = Alignment.Center,
-            ) { AnimatedCover(state.currentId, side) }
+            ) {
+                if (preferences.showVisualizer && preferences.visualStyle == RING) {
+                    RingCover(state.currentId, side, bars)
+                } else AnimatedCover(state.currentId, side)
+            }
         }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +192,7 @@ fun FullPlayer(
             if (current != null) Heart(current, preferences)
         }
         if (preferences.showVisualizer) {
-            Visualizer(bars, Modifier.fillMaxWidth().height(56.dp).padding(top = 12.dp))
+            Visualizer(bars, Modifier.fillMaxWidth().height(56.dp).padding(top = 12.dp), preferences.visualStyle)
         }
         SeekBar(state)
         Controls(state, songs)

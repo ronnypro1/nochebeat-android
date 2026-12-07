@@ -8,7 +8,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -24,7 +30,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
 
 /**
  * Altura de las barras del visualizador, unas 30 veces por segundo. Quien lo use
@@ -57,8 +66,18 @@ fun rememberBars(state: PlayerState, enabled: Boolean): State<FloatArray> {
 /** Energía de los graves (0 a 1), para hacer latir la carátula. */
 fun bassOf(bars: FloatArray): Float = if (bars.size >= 4) bars.take(4).average().toFloat() else 0f
 
+val VisualStyles = listOf("Barras", "Colores", "Espejo", "Anillo")
+const val RING = 3
+
+/** Color neón que recorre el arco de cian a rosa según la posición (0 a 1). */
+private fun spectrumColor(t: Float): Color = Color.hsv(190f + 150f * t, 0.75f, 1f)
+
 @Composable
-fun Visualizer(bars: State<FloatArray>, modifier: Modifier = Modifier) {
+fun Visualizer(bars: State<FloatArray>, modifier: Modifier = Modifier, style: Int = 0) {
+    if (style != 0) {
+        ColorBars(bars, modifier, mirrored = style == 2)
+        return
+    }
     val color = Accent
     Canvas(modifier) {
         val values = bars.value
@@ -139,5 +158,93 @@ fun Modifier.pulsing(): Modifier {
         val scale = 1f + 0.05f * beat
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/** Barras de colores con un puntito que cae despacio sobre cada una; "espejo" las abre desde el centro. */
+@Composable
+private fun ColorBars(bars: State<FloatArray>, modifier: Modifier, mirrored: Boolean) {
+    val peaks = remember { FloatArray(Core.BARS) }
+    Canvas(modifier) {
+        val values = bars.value
+        if (values.isEmpty()) return@Canvas
+        val gap = 3.dp.toPx()
+        val width = (size.width - gap * (values.size - 1)) / values.size
+        val dot = (width * 0.5f).coerceAtLeast(1.5.dp.toPx())
+        val minimum = 3.dp.toPx()
+        val room = if (mirrored) size.height / 2 else size.height
+        values.forEachIndexed { i, value ->
+            val color = spectrumColor(i / (values.size - 1f))
+            val height = max(room * value, minimum)
+            val left = i * (width + gap)
+            val radius = CornerRadius(width / 2)
+            if (i < peaks.size) peaks[i] = max(value, peaks[i] - 0.015f)
+            val peak = max(room * (peaks.getOrElse(i) { 0f }), minimum)
+            if (mirrored) {
+                val mid = size.height / 2
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(color, color.copy(alpha = 0.3f), color),
+                        startY = mid - height, endY = mid + height,
+                    ),
+                    topLeft = Offset(left, mid - height),
+                    size = Size(width, height * 2),
+                    cornerRadius = radius,
+                )
+            } else {
+                val top = size.height - height
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(color, color.copy(alpha = 0.25f)),
+                        startY = top, endY = size.height,
+                    ),
+                    topLeft = Offset(left, top),
+                    size = Size(width, height),
+                    cornerRadius = radius,
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.9f),
+                    radius = dot / 2,
+                    center = Offset(left + width / 2, size.height - peak - dot * 1.2f),
+                )
+            }
+        }
+    }
+}
+
+/** Carátula redonda y más pequeña, rodeada por un anillo de rayitas que bailan con el sonido. */
+@Composable
+fun RingCover(id: Long?, side: Dp, bars: State<FloatArray>) {
+    val inner = side * 0.58f
+    Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val values = bars.value
+            if (values.isEmpty()) return@Canvas
+            val spokes = values.size * 2
+            val center = Offset(size.width / 2, size.height / 2)
+            val base = inner.toPx() / 2 + 8.dp.toPx()
+            val reach = size.minDimension / 2 - base
+            val stroke = 3.dp.toPx()
+            for (i in 0 until spokes) {
+                // Espejo: los graves arriba y los agudos abajo, igual a los dos lados.
+                val value = values[if (i < values.size) i else spokes - 1 - i]
+                val angle = (i.toFloat() / spokes) * 2f * PI.toFloat() - PI.toFloat() / 2
+                val length = (3.dp.toPx() + reach * value).coerceAtMost(reach)
+                val from = Offset(center.x + cos(angle) * base, center.y + sin(angle) * base)
+                val to = Offset(
+                    center.x + cos(angle) * (base + length),
+                    center.y + sin(angle) * (base + length),
+                )
+                val t = if (i < values.size) i / (values.size - 1f) else (spokes - 1 - i) / (values.size - 1f)
+                drawLine(spectrumColor(t), from, to, strokeWidth = stroke, cap = StrokeCap.Round)
+            }
+            drawCircle(
+                Color.White.copy(alpha = 0.25f),
+                radius = base - 4.dp.toPx(),
+                center = center,
+                style = Stroke(1.5.dp.toPx()),
+            )
+        }
+        AnimatedCover(id, inner, round = true)
     }
 }

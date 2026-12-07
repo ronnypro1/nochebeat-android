@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -257,6 +258,26 @@ fun SettingsScreen(preferences: Preferences) {
         Text("Negro es para pantallas AMOLED. Con el fondo Claro, el color Negro es un negro de verdad.",
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
+        if (preferences.showVisualizer) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                VisualStyles.forEachIndexed { index, name ->
+                    val on = preferences.visualStyle == index
+                    Text(
+                        name,
+                        color = if (on) OnAccent else Soft,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (on) Accent else Soft.copy(alpha = 0.1f))
+                            .clickable { preferences.changeVisualStyle(index) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
         SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
         SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)
         Text("Para las canciones que no traen letra. Envía el título y el artista a lrclib.net.",

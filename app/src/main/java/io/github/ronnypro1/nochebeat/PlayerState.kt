@@ -93,6 +93,14 @@ class PlayerState {
         player.prepare()
     }
 
+    /** Quita una canción de la cola (por ejemplo, si se borró del dispositivo). */
+    fun remove(id: Long) {
+        val player = player ?: return
+        for (i in player.mediaItemCount - 1 downTo 0) {
+            if (player.getMediaItemAt(i).mediaId == id.toString()) player.removeMediaItem(i)
+        }
+    }
+
     fun playNext(song: Song) {
         val player = player ?: return
         if (player.mediaItemCount == 0) play(listOf(song), 0)

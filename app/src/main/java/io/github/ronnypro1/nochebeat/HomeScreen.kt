@@ -143,7 +143,7 @@ fun HomeScreen(preferences: Preferences) {
     var section by rememberSaveable { mutableStateOf(SONGS) }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
     var openAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
-    val all = songs ?: emptyList()
+    val all = (songs ?: emptyList()).filter { it.id !in preferences.removedIds }
     // Orden elegido: título (como viene), artista o las más recientes primero.
     val ordered = remember(all, preferences.sort) {
         when (preferences.sort) {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Aquí se guarda el APK de la actualización mientras se instala. -->
+    <cache-path name="updates" path="updates/" />
+</paths>

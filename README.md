@@ -42,7 +42,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Muestra la música del dispositivo, con carátulas y buscador
 - Sigue sonando en segundo plano, con controles en la notificación y el bloqueo
 - Anterior, pausa, siguiente y barra de progreso
-- Letras: las que trae el archivo (MP3) o, si lo activas, buscadas en internet con [LRCLIB](https://github.com/tranxuanthang/lrclib); con tiempos, la línea que suena se resalta y puedes tocar una para saltar a ella
+- Letras: las que trae el archivo (MP3, M4A y FLAC) o, si lo activas, buscadas en internet con [LRCLIB](https://github.com/tranxuanthang/lrclib); con tiempos, la línea que suena se resalta y puedes tocar una para saltar a ella
 - Aleatorio y repetir: no, lista o canción
 - Al abrir, deja lista la última canción en el segundo donde se quedó
 - Cola de reproducción: saltar, subir, bajar o quitar canciones, y "Reproducir a continuación"
@@ -51,7 +51,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Aviso de versiones nuevas (se puede apagar en Ajustes)
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
 - Color que cambia según la carátula de la canción, 14 colores neón fijos, el tema Negro (blanco y negro) o cualquier color con «Otro color…»
-- Fondo negro puro opcional, para pantallas AMOLED
+- Fondo morado, negro puro (para pantallas AMOLED) o claro
 - Pantalla grande del reproductor: toca o desliza hacia arriba la barra de abajo
 - Ecualizador de graves, medios y agudos, con ajustes rápidos
 - Visualizador que se mueve con el sonido, hecho en Rust sin pedir permiso de micrófono

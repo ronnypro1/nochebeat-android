@@ -1,5 +1,6 @@
 package io.github.ronnypro1.nochebeat
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.util.Size
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -277,6 +278,7 @@ fun PlayerPanel(
     modifier: Modifier = Modifier,
 ) {
     val glow = Accent
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier.background(Panel, RoundedCornerShape(24.dp)).padding(20.dp)) {
     // La carátula se achica en pantallas bajas para que quepan los controles.
     val side = (maxHeight - 310.dp).coerceIn(120.dp, 260.dp)
@@ -285,7 +287,12 @@ fun PlayerPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
+        if (showLyrics) {
+            LyricsPanel(
+                state, current, preferences,
+                Modifier.padding(bottom = 16.dp).fillMaxWidth().height(side),
+            )
+        } else Box(
             Modifier
                 .padding(bottom = 16.dp)
                 .drawBehind {
@@ -310,7 +317,13 @@ fun PlayerPanel(
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(state.artist.ifEmpty { "Toca una canción" }, color = Muted, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
-        if (current != null) Heart(current, preferences)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (current != null) Heart(current, preferences)
+            IconButton(onClick = { showLyrics = !showLyrics }) {
+                Icon(painterResource(R.drawable.ic_lyrics), "Letra",
+                    tint = if (showLyrics) Accent else Soft)
+            }
+        }
         if (preferences.showVisualizer) {
             Visualizer(bars, Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp))
         }

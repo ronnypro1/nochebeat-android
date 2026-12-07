@@ -122,14 +122,17 @@ fun HomeScreen(preferences: Preferences) {
     val sheetVisible by remember { derivedStateOf { sheet.progress > 0f } }
     // Color según la carátula (o el color fijo), con una transición suave.
     LaunchedEffect(state.currentId, preferences.coverTheme, preferences.accentChoice) {
-        // El acento Negro es blanco y negro: los detalles van en blanco.
-        var target = preferences.accentChoice.let { if (it == Color.Black) Soft else it }
+        var target = preferences.accentChoice
+        useBlackTheme(target == Color.Black)
         val id = state.currentId
         if (preferences.coverTheme && id != null) {
             val found = withContext(Dispatchers.IO) {
                 runCatching { coverColor(context, id) }.getOrNull()
             }
-            if (found != null) target = found
+            if (found != null) {
+                target = found
+                useBlackTheme(false)
+            }
         }
         val from = Accent
         if (from != target) {
@@ -278,7 +281,7 @@ private fun Header() {
 @Composable
 fun Pill(name: String, selected: Boolean, onClick: () -> Unit) {
     val background by animateColorAsState(
-        if (selected) Accent else Color.White.copy(alpha = 0.08f),
+        if (selected) Accent else Soft.copy(alpha = 0.08f),
         tween(250),
         label = "pill",
     )

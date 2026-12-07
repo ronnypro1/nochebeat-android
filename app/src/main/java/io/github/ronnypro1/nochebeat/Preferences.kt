@@ -72,14 +72,16 @@ class Preferences(context: Context) {
     var coverTheme by mutableStateOf(saved.getBoolean("cover_theme", true))
         private set
 
-    /** Fondo negro puro (para pantallas AMOLED). */
-    var blackBackground by mutableStateOf(saved.getBoolean("black_bg", false))
+    /** Fondo: 0 morado, 1 negro puro (AMOLED), 2 claro. */
+    var backgroundMode by mutableIntStateOf(
+        saved.getInt("background_mode", if (saved.getBoolean("black_bg", false)) 1 else 0),
+    )
         private set
 
     init {
-        useAccent(if (accentChoice == Color.Black) Soft else accentChoice)
+        useAccent(accentChoice)
         useBlackTheme(accentChoice == Color.Black)
-        useBlackBackground(blackBackground)
+        useBackground(backgroundMode)
     }
 
     fun toggleFavorite(key: String) {
@@ -140,10 +142,10 @@ class Preferences(context: Context) {
         changeCoverTheme(false)
     }
 
-    fun changeBlackBackground(on: Boolean) {
-        blackBackground = on
-        saved.edit().putBoolean("black_bg", on).apply()
-        useBlackBackground(on)
+    fun changeBackground(mode: Int) {
+        backgroundMode = mode
+        saved.edit().putInt("background_mode", mode).apply()
+        useBackground(mode)
     }
 
     fun changeEqualizer(on: Boolean) {

@@ -258,7 +258,7 @@ fun PlayerBar(
                 if (current != null) Heart(current, preferences)
             }
             if (preferences.showVisualizer) {
-                Visualizer(bars, Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp), preferences.visualStyle)
+                Visualizer(bars, Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp), preferences.visualShape, preferences.visualColor)
             }
             }
         }
@@ -313,8 +313,8 @@ fun PlayerPanel(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            if (preferences.showVisualizer && preferences.visualStyle == RING) {
-                RingCover(state.currentId, side, bars)
+            if (preferences.showVisualizer && preferences.visualShape == RING) {
+                RingCover(state.currentId, side, bars, preferences.visualColor)
             } else AnimatedCover(state.currentId, side)
         }
         Text(state.title.ifEmpty { "NocheBeat" }, color = Soft, fontSize = 20.sp,
@@ -329,7 +329,7 @@ fun PlayerPanel(
             }
         }
         if (preferences.showVisualizer) {
-            Visualizer(bars, Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp), preferences.visualStyle)
+            Visualizer(bars, Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp), preferences.visualShape, preferences.visualColor)
         }
         SeekBar(state)
         Controls(state, songs)

@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -66,46 +67,90 @@ fun rememberBars(state: PlayerState, enabled: Boolean): State<FloatArray> {
 /** Energía de los graves (0 a 1), para hacer latir la carátula. */
 fun bassOf(bars: FloatArray): Float = if (bars.size >= 4) bars.take(4).average().toFloat() else 0f
 
-val VisualStyles = listOf("Barras", "Colores", "Espejo", "Anillo")
-const val RING = 3
+val VisualShapes = listOf("Barras", "Bloques", "Anillo")
+val VisualColors = listOf("Mi color", "Degradado", "Arcoíris", "Por altura")
+const val RING = 2
+
+private const val SLOTS = 48
+private val Green = Color(0xFF3DFFA0)
+private val Cyan = Color(0xFF35D6FF)
+private val Purple = Color(0xFFA04BFF)
+
+/** Las 24 alturas del análisis, repartidas en 48 barras más finas. */
+private fun FloatArray.slots(): FloatArray {
+    val out = FloatArray(SLOTS)
+    if (isEmpty()) return out
+    for (i in 0 until SLOTS) {
+        val position = i * (size - 1f) / (SLOTS - 1)
+        val low = position.toInt()
+        val high = minOf(low + 1, size - 1)
+        val f = position - low
+        out[i] = this[low] * (1 - f) + this[high] * f
+    }
+    return out
+}
 
 /** Color neón que recorre el arco de cian a rosa según la posición (0 a 1). */
 private fun spectrumColor(t: Float): Color = Color.hsv(190f + 150f * t, 0.75f, 1f)
 
+/** Color de un punto de la barra: f va de 0 (abajo) a 1 (arriba). */
+private fun levelColor(mode: Int, accent: Color, i: Int, f: Float): Color = when (mode) {
+    0 -> accent
+    1 -> lerp(lerp(accent, Color.Black, 0.45f), lerp(accent, Color.White, 0.55f), f)
+    2 -> spectrumColor(i / (SLOTS - 1f))
+    else -> if (f < 0.5f) lerp(Green, Cyan, f * 2) else lerp(Cyan, Purple, (f - 0.5f) * 2)
+}
+
+/**
+ * Barras finas y pegadas, con un puntito que cae despacio sobre cada una. La forma
+ * (barras o bloques) y el color se eligen en Ajustes.
+ */
 @Composable
-fun Visualizer(bars: State<FloatArray>, modifier: Modifier = Modifier, style: Int = 0) {
-    if (style != 0) {
-        ColorBars(bars, modifier, mirrored = style == 2)
-        return
-    }
-    val color = Accent
+fun Visualizer(bars: State<FloatArray>, modifier: Modifier = Modifier, shape: Int = 0, colorMode: Int = 1) {
+    val accent = Accent
+    val peaks = remember { FloatArray(SLOTS) }
     Canvas(modifier) {
-        val values = bars.value
-        if (values.isEmpty()) return@Canvas
-        val gap = 3.dp.toPx()
-        val width = (size.width - gap * (values.size - 1)) / values.size
-        val minimum = 3.dp.toPx()
-        values.forEachIndexed { i, value ->
-            val height = max(size.height * value, minimum)
-            val bar = width * 0.62f // barras más finas, centradas en su hueco
-            val left = i * (width + gap) + (width - bar) / 2
-            val top = size.height - height
-            // Primero un resplandor más ancho y suave, luego la barra.
-            drawRoundRect(
-                color = color.copy(alpha = 0.22f * value),
-                topLeft = Offset(left - gap / 2, top - gap),
-                size = Size(bar + gap, height + gap),
-                cornerRadius = CornerRadius(bar),
+        val values = bars.value.slots()
+        val gap = 1.5.dp.toPx()
+        val width = (size.width - gap * (SLOTS - 1)) / SLOTS
+        val brush = when (colorMode) {
+            0 -> SolidColor(accent)
+            2 -> null
+            else -> Brush.verticalGradient(
+                listOf(1f, 0.5f, 0f).map { levelColor(colorMode, accent, 0, it) },
+                startY = 0f,
+                endY = size.height,
             )
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(color, color.copy(alpha = 0.35f)),
-                    startY = top,
-                    endY = size.height,
-                ),
-                topLeft = Offset(left, top),
-                size = Size(bar, height),
-                cornerRadius = CornerRadius(bar / 2),
+        }
+        for (i in 0 until SLOTS) {
+            val value = values[i]
+            peaks[i] = max(value, peaks[i] - 0.012f)
+            val left = i * (width + gap)
+            val height = max(size.height * value, 2.dp.toPx())
+            if (shape == 1) {
+                val block = 4.dp.toPx()
+                val step = block + 2.dp.toPx()
+                val count = (height / step).toInt()
+                for (k in 0 until count) {
+                    drawRect(
+                        levelColor(colorMode, accent, i, k * step / size.height),
+                        Offset(left, size.height - (k + 1) * step + 2.dp.toPx()),
+                        Size(width, block),
+                    )
+                }
+            } else {
+                val corner = CornerRadius(1.dp.toPx())
+                if (brush != null) {
+                    drawRoundRect(brush, Offset(left, size.height - height), Size(width, height), corner)
+                } else {
+                    drawRoundRect(spectrumColor(i / (SLOTS - 1f)), Offset(left, size.height - height),
+                        Size(width, height), corner)
+                }
+            }
+            drawRect(
+                Color.White.copy(alpha = 0.9f),
+                Offset(left, size.height - peaks[i] * size.height - 4.dp.toPx()),
+                Size(width, 2.dp.toPx()),
             )
         }
     }
@@ -161,89 +206,32 @@ fun Modifier.pulsing(): Modifier {
     }
 }
 
-/** Barras de colores con un puntito que cae despacio sobre cada una; "espejo" las abre desde el centro. */
+/** Carátula redonda y más pequeña, rodeada por un anillo de rayitas finas que bailan con el sonido. */
 @Composable
-private fun ColorBars(bars: State<FloatArray>, modifier: Modifier, mirrored: Boolean) {
-    val peaks = remember { FloatArray(Core.BARS) }
-    Canvas(modifier) {
-        val values = bars.value
-        if (values.isEmpty()) return@Canvas
-        val gap = 3.dp.toPx()
-        val width = (size.width - gap * (values.size - 1)) / values.size
-        val dot = (width * 0.5f).coerceAtLeast(1.5.dp.toPx())
-        val minimum = 3.dp.toPx()
-        val room = if (mirrored) size.height / 2 else size.height
-        values.forEachIndexed { i, value ->
-            val color = spectrumColor(i / (values.size - 1f))
-            val height = max(room * value, minimum)
-            val left = i * (width + gap)
-            val radius = CornerRadius(width / 2)
-            if (i < peaks.size) peaks[i] = max(value, peaks[i] - 0.015f)
-            val peak = max(room * (peaks.getOrElse(i) { 0f }), minimum)
-            if (mirrored) {
-                val mid = size.height / 2
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(color, color.copy(alpha = 0.3f), color),
-                        startY = mid - height, endY = mid + height,
-                    ),
-                    topLeft = Offset(left, mid - height),
-                    size = Size(width, height * 2),
-                    cornerRadius = radius,
-                )
-            } else {
-                val top = size.height - height
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(color, color.copy(alpha = 0.25f)),
-                        startY = top, endY = size.height,
-                    ),
-                    topLeft = Offset(left, top),
-                    size = Size(width, height),
-                    cornerRadius = radius,
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.9f),
-                    radius = dot / 2,
-                    center = Offset(left + width / 2, size.height - peak - dot * 1.2f),
-                )
-            }
-        }
-    }
-}
-
-/** Carátula redonda y más pequeña, rodeada por un anillo de rayitas que bailan con el sonido. */
-@Composable
-fun RingCover(id: Long?, side: Dp, bars: State<FloatArray>) {
+fun RingCover(id: Long?, side: Dp, bars: State<FloatArray>, colorMode: Int) {
     val inner = side * 0.58f
+    val accent = Accent
     Box(Modifier.size(side), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val values = bars.value
-            if (values.isEmpty()) return@Canvas
-            val spokes = values.size * 2
+            val values = bars.value.slots()
+            val spokes = SLOTS * 2
             val center = Offset(size.width / 2, size.height / 2)
             val base = inner.toPx() / 2 + 8.dp.toPx()
             val reach = size.minDimension / 2 - base
-            val stroke = 3.dp.toPx()
-            for (i in 0 until spokes) {
+            for (k in 0 until spokes) {
                 // Espejo: los graves arriba y los agudos abajo, igual a los dos lados.
-                val value = values[if (i < values.size) i else spokes - 1 - i]
-                val angle = (i.toFloat() / spokes) * 2f * PI.toFloat() - PI.toFloat() / 2
-                val length = (3.dp.toPx() + reach * value).coerceAtMost(reach)
+                val i = if (k < SLOTS) k else spokes - 1 - k
+                val value = values[i]
+                val angle = (k.toFloat() / spokes) * 2f * PI.toFloat() - PI.toFloat() / 2
+                val length = (2.dp.toPx() + reach * value).coerceAtMost(reach)
                 val from = Offset(center.x + cos(angle) * base, center.y + sin(angle) * base)
                 val to = Offset(
                     center.x + cos(angle) * (base + length),
                     center.y + sin(angle) * (base + length),
                 )
-                val t = if (i < values.size) i / (values.size - 1f) else (spokes - 1 - i) / (values.size - 1f)
-                drawLine(spectrumColor(t), from, to, strokeWidth = stroke, cap = StrokeCap.Round)
+                drawLine(levelColor(colorMode, accent, i, value), from, to,
+                    strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
             }
-            drawCircle(
-                Color.White.copy(alpha = 0.25f),
-                radius = base - 4.dp.toPx(),
-                center = center,
-                style = Stroke(1.5.dp.toPx()),
-            )
         }
         AnimatedCover(id, inner, round = true)
     }

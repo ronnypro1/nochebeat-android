@@ -259,24 +259,8 @@ fun SettingsScreen(preferences: Preferences) {
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
         if (preferences.showVisualizer) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                VisualStyles.forEachIndexed { index, name ->
-                    val on = preferences.visualStyle == index
-                    Text(
-                        name,
-                        color = if (on) OnAccent else Soft,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (on) Accent else Soft.copy(alpha = 0.1f))
-                            .clickable { preferences.changeVisualStyle(index) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-            }
+            ChipRow("Forma", VisualShapes, preferences.visualShape, preferences::changeVisualShape)
+            ChipRow("Color de las barras", VisualColors, preferences.visualColor, preferences::changeVisualColor)
         }
         SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
         SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)
@@ -398,5 +382,29 @@ private fun UpdateCheck() {
                 }
             },
         ) { Text("Buscar ahora") }
+    }
+}
+
+/** Fila de opciones para elegir una; la marcada se pinta con el color de acento. */
+@Composable
+private fun ChipRow(title: String, names: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Text(title, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        names.forEachIndexed { index, name ->
+            val on = selected == index
+            Text(
+                name,
+                color = if (on) OnAccent else Soft,
+                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (on) Accent else Soft.copy(alpha = 0.1f))
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
     }
 }

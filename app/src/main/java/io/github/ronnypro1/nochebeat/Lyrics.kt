@@ -1,5 +1,6 @@
 package io.github.ronnypro1.nochebeat
 
+import java.io.BufferedInputStream
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,7 +64,7 @@ fun parseLyrics(raw: String): Lyrics? {
     return Lyrics(plain.map { LyricLine(-1, it) }, false)
 }
 
-// ---- Letra dentro del archivo (etiqueta ID3, la de los MP3) ----
+// ---- Letra dentro del archivo: MP3 (ID3), FLAC y M4A ----
 
 private fun InputStream.readFully(buffer: ByteArray): Int {
     var total = 0
@@ -133,9 +134,140 @@ private fun decodeUslt(tag: ByteArray, start: Int, end: Int): String? {
     return text.ifEmpty { null }
 }
 
+private fun InputStream.skipFully(count: Long): Boolean {
+    var left = count
+    while (left > 0) {
+        val skipped = skip(left)
+        if (skipped > 0) {
+            left -= skipped
+        } else {
+            if (read() < 0) return false
+            left -= 1
+        }
+    }
+    return true
+}
+
+private fun le32(b: ByteArray, o: Int) =
+    (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8) or
+        ((b[o + 2].toInt() and 0xFF) shl 16) or ((b[o + 3].toInt() and 0xFF) shl 24)
+
+// ---- FLAC: comentarios Vorbis (LYRICS, UNSYNCEDLYRICS...) ----
+
+private fun flacLyrics(input: InputStream): String? {
+    if (input.skipFully(4).not()) return null // "fLaC"
+    while (true) {
+        val header = ByteArray(4)
+        if (input.readFully(header) != 4) return null
+        val last = header[0].toInt() and 0x80 != 0
+        val type = header[0].toInt() and 0x7F
+        val length = ((header[1].toInt() and 0xFF) shl 16) or
+            ((header[2].toInt() and 0xFF) shl 8) or (header[3].toInt() and 0xFF)
+        if (type == 4) { // VORBIS_COMMENT
+            if (length > 4_000_000) return null
+            val block = ByteArray(length)
+            if (input.readFully(block) != length) return null
+            return vorbisLyrics(block)
+        }
+        if (!input.skipFully(length.toLong())) return null
+        if (last) return null
+    }
+}
+
+private fun vorbisLyrics(block: ByteArray): String? {
+    if (block.size < 8) return null
+    var pos = 4 + le32(block, 0) // se salta el nombre del programa
+    if (pos < 0 || pos + 4 > block.size) return null
+    val count = le32(block, pos)
+    pos += 4
+    val found = mutableMapOf<String, String>()
+    var i = 0
+    while (i < count && pos + 4 <= block.size) {
+        val length = le32(block, pos)
+        pos += 4
+        if (length < 0 || pos + length > block.size) break
+        val entry = String(block, pos, length, Charsets.UTF_8)
+        pos += length
+        val equals = entry.indexOf('=')
+        if (equals > 0) found[entry.substring(0, equals).uppercase()] = entry.substring(equals + 1)
+        i++
+    }
+    for (key in listOf("SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS")) {
+        found[key]?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    }
+    return null
+}
+
+// ---- M4A / MP4 (AAC): átomo ©lyr dentro de moov/udta/meta/ilst ----
+
+private class Span(val start: Int, val end: Int)
+
+/** Busca el átomo [type] entre [from] y [to]; [skip] son bytes extra antes de sus hijos. */
+private fun atom(data: ByteArray, from: Int, to: Int, type: String, skip: Int = 0): Span? {
+    var pos = from
+    while (pos + 8 <= to) {
+        val size = ((data[pos].toInt() and 0xFF) shl 24) or ((data[pos + 1].toInt() and 0xFF) shl 16) or
+            ((data[pos + 2].toInt() and 0xFF) shl 8) or (data[pos + 3].toInt() and 0xFF)
+        if (size < 8 || pos + size > to) return null
+        if (String(data, pos + 4, 4, Charsets.ISO_8859_1) == type) return Span(pos + 8 + skip, pos + size)
+        pos += size
+    }
+    return null
+}
+
+private fun m4aLyrics(input: InputStream): String? {
+    var first = true
+    while (true) {
+        val head = ByteArray(8)
+        if (input.readFully(head) != 8) return null
+        var size = (((head[0].toInt() and 0xFF).toLong() shl 24) or
+            ((head[1].toInt() and 0xFF).toLong() shl 16) or
+            ((head[2].toInt() and 0xFF).toLong() shl 8) or (head[3].toInt() and 0xFF).toLong())
+        val type = String(head, 4, 4, Charsets.ISO_8859_1)
+        if (first && type != "ftyp") return null
+        first = false
+        var headerLength = 8
+        if (size == 1L) { // tamaño de 64 bits
+            val big = ByteArray(8)
+            if (input.readFully(big) != 8) return null
+            size = 0
+            for (b in big) size = (size shl 8) or (b.toLong() and 0xFF)
+            headerLength = 16
+        }
+        if (size < headerLength) return null
+        val body = size - headerLength
+        if (type == "moov") {
+            if (body > 16_000_000) return null
+            val data = ByteArray(body.toInt())
+            if (input.readFully(data) != data.size) return null
+            val udta = atom(data, 0, data.size, "udta") ?: return null
+            val meta = atom(data, udta.start, udta.end, "meta", skip = 4) ?: return null
+            val ilst = atom(data, meta.start, meta.end, "ilst") ?: return null
+            val lyr = atom(data, ilst.start, ilst.end, "\u00A9lyr") ?: return null
+            val text = atom(data, lyr.start, lyr.end, "data", skip = 8) ?: return null
+            return String(data, text.start, text.end - text.start, Charsets.UTF_8)
+                .trim { it == '\u0000' || it.isWhitespace() }.ifEmpty { null }
+        }
+        if (!input.skipFully(body)) return null
+    }
+}
+
+/** Mira cómo empieza el archivo para saber de qué formato es y leer su letra. */
 private fun embeddedLyrics(context: Context, song: Song): String? =
     try {
-        context.contentResolver.openInputStream(songUri(song.id))?.use { id3Lyrics(it) }
+        context.contentResolver.openInputStream(songUri(song.id))?.use { raw ->
+            val input = BufferedInputStream(raw)
+            input.mark(16)
+            val head = ByteArray(12)
+            val read = input.readFully(head)
+            input.reset()
+            when {
+                read >= 3 && String(head, 0, 3, Charsets.ISO_8859_1) == "ID3" -> id3Lyrics(input)
+                read >= 4 && String(head, 0, 4, Charsets.ISO_8859_1) == "fLaC" -> flacLyrics(input)
+                read >= 12 && String(head, 4, 4, Charsets.ISO_8859_1) == "ftyp" -> m4aLyrics(input)
+                else -> null
+            }
+        }
     } catch (e: Exception) {
         null
     }

@@ -238,7 +238,24 @@ fun SettingsScreen(preferences: Preferences) {
             )
         }
         SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
-        SwitchRow("Fondo negro (pantallas AMOLED)", preferences.blackBackground, preferences::changeBlackBackground)
+        Text("Fondo", color = Soft, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Morado", "Negro", "Claro").forEachIndexed { index, name ->
+                val on = preferences.backgroundMode == index
+                Text(
+                    name,
+                    color = if (on) OnAccent else Soft,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (on) Accent else Soft.copy(alpha = 0.1f))
+                        .clickable { preferences.changeBackground(index) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+        Text("Negro es para pantallas AMOLED. Con el fondo Claro, el color Negro es un negro de verdad.",
+            color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
         SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
         SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)

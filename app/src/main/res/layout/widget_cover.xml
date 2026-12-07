@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitXY" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical" android:padding="14dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" >
+<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" >
+<TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" /><TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#B8A9D0" android:textSize="12sp" />
+</LinearLayout><FrameLayout android:layout_width="44dp" android:layout_height="44dp">
+        <ImageView android:id="@+id/widget_play_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:src="@drawable/widget_circle" />
+        <ImageView android:id="@+id/widget_play" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Reproducir o pausar" android:padding="11dp" android:src="@drawable/ic_play" />
+    </FrameLayout>
+</LinearLayout>
+<ImageView android:id="@+id/widget_bars" android:layout_width="match_parent" android:layout_height="52dp" android:contentDescription="@null" android:scaleType="fitXY" android:layout_marginTop="10dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:layout_marginTop="4dp">
+<ImageView android:id="@+id/widget_prev" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:contentDescription="Anterior" android:padding="9dp" android:src="@drawable/ic_prev" /><ImageView android:id="@+id/widget_next" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:contentDescription="Siguiente" android:padding="9dp" android:src="@drawable/ic_next" /><ImageView android:id="@+id/widget_shuffle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:contentDescription="Aleatorio" android:padding="9dp" android:src="@drawable/ic_shuffle" /><ImageView android:id="@+id/widget_repeat" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:contentDescription="Repetir" android:padding="9dp" android:src="@drawable/ic_repeat" />
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>

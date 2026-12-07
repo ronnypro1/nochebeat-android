@@ -40,8 +40,12 @@ class Preferences(context: Context) {
     var visualColor by mutableStateOf(saved.getInt("visual_color", 1))
         private set
 
-    /** Widget de la pantalla de inicio disponible (encendido por defecto). */
-    var widgetOn by mutableStateOf(saved.getBoolean("widget_on", true))
+    /** Widget en la pantalla de inicio (apagado hasta que se active en Ajustes). */
+    var widgetOn by mutableStateOf(saved.getBoolean("widget_enabled", false))
+        private set
+
+    /** Diseño del widget: 0 compacto, 1 completo, 2 carátula, 3 anillo, 4 progreso. */
+    var widgetDesign by mutableStateOf(saved.getInt("widget_design", 1))
         private set
 
     var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
@@ -134,7 +138,12 @@ class Preferences(context: Context) {
 
     fun changeWidget(on: Boolean) {
         widgetOn = on
-        saved.edit().putBoolean("widget_on", on).apply()
+        saved.edit().putBoolean("widget_enabled", on).apply()
+    }
+
+    fun changeWidgetDesign(design: Int) {
+        widgetDesign = design
+        saved.edit().putInt("widget_design", design).apply()
     }
 
     fun changeVisualizer(show: Boolean) {

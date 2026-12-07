@@ -91,10 +91,10 @@ private fun FloatArray.slots(): FloatArray {
 }
 
 /** Color neón que recorre el arco de cian a rosa según la posición (0 a 1). */
-private fun spectrumColor(t: Float): Color = Color.hsv(190f + 150f * t, 0.75f, 1f)
+internal fun spectrumColor(t: Float): Color = Color.hsv(190f + 150f * t, 0.75f, 1f)
 
 /** Color de un punto de la barra: f va de 0 (abajo) a 1 (arriba). */
-private fun levelColor(mode: Int, accent: Color, i: Int, f: Float): Color = when (mode) {
+internal fun levelColor(mode: Int, accent: Color, i: Int, f: Float): Color = when (mode) {
     0 -> accent
     1 -> lerp(lerp(accent, Color.Black, 0.45f), lerp(accent, Color.White, 0.55f), f)
     2 -> spectrumColor(i / (SLOTS - 1f))

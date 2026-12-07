@@ -76,13 +76,15 @@ private val AudioPermission =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
-private val Sections = listOf("Canciones", "Favoritos", "Listas", "Cola", "Ecualizador", "Ajustes")
+private val Sections =
+    listOf("Canciones", "Favoritos", "Audios", "Listas", "Cola", "Ecualizador", "Ajustes")
 private const val SONGS = 0
 private const val FAVORITES = 1
-private const val LISTS = 2
-private const val QUEUE = 3
-private const val EQUALIZER = 4
-private const val SETTINGS = 5
+private const val AUDIOS = 2
+private const val LISTS = 3
+private const val QUEUE = 4
+private const val EQUALIZER = 5
+private const val SETTINGS = 6
 
 @Composable
 fun HomeScreen(preferences: Preferences) {
@@ -120,7 +122,8 @@ fun HomeScreen(preferences: Preferences) {
     val sheetVisible by remember { derivedStateOf { sheet.progress > 0f } }
     // Color según la carátula (o el color fijo), con una transición suave.
     LaunchedEffect(state.currentId, preferences.coverTheme, preferences.accentChoice) {
-        var target = preferences.accentChoice
+        // El acento Negro es blanco y negro: los detalles van en blanco.
+        var target = preferences.accentChoice.let { if (it == Color.Black) Soft else it }
         val id = state.currentId
         if (preferences.coverTheme && id != null) {
             val found = withContext(Dispatchers.IO) {
@@ -173,6 +176,7 @@ fun HomeScreen(preferences: Preferences) {
     // Lo que se ve en la pestaña actual, y lo que se reproduce al tocar una canción.
     val visible = when (section) {
         FAVORITES -> ordered.filter { it.key in preferences.favorites }
+        AUDIOS -> ordered.filter { it.voice }
         LISTS -> {
             val byKey = all.associateBy { it.key }
             preferences.playlists.firstOrNull { it.name == openList }
@@ -225,6 +229,8 @@ fun HomeScreen(preferences: Preferences) {
                             songs == null -> Message("Buscando canciones…")
                             target == FAVORITES && visible.isEmpty() ->
                                 Message("Toca el corazón de una canción para guardarla aquí.")
+                            target == AUDIOS && visible.isEmpty() ->
+                                Message("No hay audios de chat, grabaciones ni sonidos de TikTok.")
                             visible.isEmpty() ->
                                 Message("No se encontró música en este dispositivo.")
                             else -> SongList(visible, state, preferences, sortable = true)

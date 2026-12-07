@@ -1,5 +1,14 @@
 package io.github.ronnypro1.nochebeat
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -212,9 +221,26 @@ fun SettingsScreen(preferences: Preferences) {
                 }
             }
         }
+        var picking by remember { mutableStateOf(false) }
+        val custom = NeonColors.none { it.color.toArgb() == preferences.accentChoice.toArgb() }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+            if (custom) {
+                ColorDot(Neon("Personalizado", preferences.accentChoice), selected = true) { picking = true }
+                Spacer(Modifier.width(10.dp))
+            }
+            TextButton(onClick = { picking = true }) { Text("Otro color…", color = Accent) }
+        }
+        if (picking) {
+            ColorPickerDialog(
+                initial = preferences.accentChoice,
+                onPick = { preferences.chooseAccent(it); picking = false },
+                onDismiss = { picking = false },
+            )
+        }
         SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
+        SwitchRow("Fondo negro (pantallas AMOLED)", preferences.blackBackground, preferences::changeBlackBackground)
         SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
-        SwitchRow("Mostrar audios y grabaciones", preferences.showVoice, preferences::changeShowVoice)
+        SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
         SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)
         Text("Para las canciones que no traen letra. Envía el título y el artista a lrclib.net.",
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
@@ -231,10 +257,50 @@ private fun ColorDot(neon: Neon, selected: Boolean, onClick: () -> Unit) {
             .size(40.dp)
             .clip(CircleShape)
             .background(neon.color)
-            .border(if (selected) 3.dp else 0.dp, Soft, CircleShape)
+            .border(
+                if (selected) 3.dp else if (neon.color == Color.Black) 1.dp else 0.dp,
+                if (selected) Soft else Muted,
+                CircleShape,
+            )
             .semantics { contentDescription = neon.name }
             .clickable(onClick = onClick),
     ) {}
+}
+
+/** Selector de color libre: tono, intensidad y brillo (sin llegar a oscuros que no se vean). */
+@Composable
+private fun ColorPickerDialog(initial: Color, onPick: (Color) -> Unit, onDismiss: () -> Unit) {
+    val start = remember {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) }
+    }
+    var hue by remember { mutableFloatStateOf(start[0]) }
+    var saturation by remember { mutableFloatStateOf(start[1].coerceIn(0f, 1f)) }
+    var brightness by remember { mutableFloatStateOf(start[2].coerceIn(0.35f, 1f)) }
+    val color = Color.hsv(hue, saturation, brightness)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Otro color") },
+        text = {
+            Column {
+                Box(
+                    Modifier.fillMaxWidth().height(56.dp)
+                        .clip(RoundedCornerShape(16.dp)).background(color),
+                )
+                Text("Tono", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Brush.horizontalGradient(List(7) { Color.hsv(it * 60f, 1f, 1f) })),
+                )
+                Slider(hue, { hue = it }, valueRange = 0f..360f)
+                Text("Intensidad", color = Muted, fontSize = 13.sp)
+                Slider(saturation, { saturation = it })
+                Text("Brillo", color = Muted, fontSize = 13.sp)
+                Slider(brightness, { brightness = it }, valueRange = 0.35f..1f)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(color) }) { Text("Aceptar", color = Accent) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Muted) } },
+    )
 }
 
 @Composable

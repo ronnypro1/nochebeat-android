@@ -72,8 +72,14 @@ class Preferences(context: Context) {
     var coverTheme by mutableStateOf(saved.getBoolean("cover_theme", true))
         private set
 
+    /** Fondo negro puro (para pantallas AMOLED). */
+    var blackBackground by mutableStateOf(saved.getBoolean("black_bg", false))
+        private set
+
     init {
-        useAccent(accentChoice)
+        useAccent(if (accentChoice == Color.Black) Soft else accentChoice)
+        useBlackTheme(accentChoice == Color.Black)
+        useBlackBackground(blackBackground)
     }
 
     fun toggleFavorite(key: String) {
@@ -126,9 +132,18 @@ class Preferences(context: Context) {
         saved.edit().putBoolean("cover_theme", on).apply()
     }
 
+    /** Elegir un color fijo apaga «Color según la carátula», como en Linux. */
     fun chooseAccent(color: Color) {
         accentChoice = color // la pantalla hace la transición hacia este color
         saved.edit().putInt("accent", color.toArgb()).apply()
+        useBlackTheme(color == Color.Black)
+        changeCoverTheme(false)
+    }
+
+    fun changeBlackBackground(on: Boolean) {
+        blackBackground = on
+        saved.edit().putBoolean("black_bg", on).apply()
+        useBlackBackground(on)
     }
 
     fun changeEqualizer(on: Boolean) {

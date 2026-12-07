@@ -50,12 +50,13 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Temporizador para dormir (15, 30 o 60 minutos), también con la app cerrada
 - Aviso de versiones nuevas (se puede apagar en Ajustes)
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
-- Color que cambia según la carátula de la canción, o 14 colores neón fijos para elegir en Ajustes
+- Color que cambia según la carátula de la canción, 14 colores neón fijos, el tema Negro (blanco y negro) o cualquier color con «Otro color…»
+- Fondo negro puro opcional, para pantallas AMOLED
 - Pantalla grande del reproductor: toca o desliza hacia arriba la barra de abajo
 - Ecualizador de graves, medios y agudos, con ajustes rápidos
 - Visualizador que se mueve con el sonido, hecho en Rust sin pedir permiso de micrófono
 - Animaciones: carátula que late con los graves, corazón, botón de reproducir y cambios de pestaña
-- Oculta audios de WhatsApp, grabaciones y tonos (se pueden mostrar en Ajustes)
+- Separa los audios de WhatsApp, TikTok, las grabaciones y los tonos en su propia sección «Audios» (se pueden incluir también en Canciones desde Ajustes)
 - Diseño adaptado a teléfono y tablet
 
 ## Estructura

@@ -5,18 +5,24 @@ Reproductor de música local con diseño neón. Versión para Android de
 
 **Estado:** en desarrollo.
 
-<p align="center"><img src="docs/demo.gif" alt="NocheBeat en un teléfono" width="300"></p>
+<p align="center">
+  <img src="docs/demo-phone.gif" alt="NocheBeat en un teléfono" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/demo-tablet.gif" alt="NocheBeat en una tablet" width="520">
+</p>
 
 <p align="center">
-  <img src="docs/android-phone_songs.png" width="190">
-  <img src="docs/android-phone_lists.png" width="190">
-  <img src="docs/android-phone_eq.png" width="190">
-  <img src="docs/android-phone_settings.png" width="190">
+  <img src="docs/android-phone_songs.png" width="150">
+  <img src="docs/android-phone_player.png" width="150">
+  <img src="docs/android-phone_lists.png" width="150">
+  <img src="docs/android-phone_queue.png" width="150">
+  <img src="docs/android-phone_eq.png" width="150">
+  <img src="docs/android-phone_settings.png" width="150">
 </p>
 
 <p align="center"><img src="docs/android-tablet.png" alt="NocheBeat en una tablet" width="640"></p>
 
-> Las imágenes son ilustraciones del diseño con canciones inventadas.
+> Capturas reales de la app con canciones de demostración inventadas.
 
 ## Descargar
 

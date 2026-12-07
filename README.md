@@ -26,7 +26,7 @@ Reproductor de música local con diseño neón. Versión para Android de
 
 ## Descargar
 
-Baja el APK de la última versión desde [Releases](https://github.com/ronnypro1/nochebeat-android/releases/latest) e instálalo (Android te pedirá permitir instalar desde el navegador). La app avisa cuando hay una versión nueva.
+Baja el APK de la última versión desde [Releases](https://github.com/ronnypro1/nochebeat-android/releases/latest) e instálalo (Android te pedirá permitir instalar desde el navegador). La app avisa cuando hay una versión nueva y la descarga e instala ella misma, con una barra de progreso.
 
 ## Funciones
 

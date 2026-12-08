@@ -86,4 +86,6 @@ Android 10 o posterior, procesador de 64 bits (arm64).
 
 ## Licencia
 
-[MIT](LICENSE)
+Copyright (C) 2026 ronnypro1. NocheBeat es software libre: puedes usarlo, estudiarlo, copiarlo y mejorarlo
+bajo los términos de la [GNU GPL v3](LICENSE). Si publicas una versión modificada, debe seguir con la misma licencia
+y con su código disponible.

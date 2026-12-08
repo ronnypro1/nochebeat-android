@@ -223,6 +223,44 @@ class Preferences(context: Context) {
         return true
     }
 
+    /** Favoritos y listas en un texto (JSON) para guardarlo en un archivo. */
+    fun exportBackup(): String {
+        val lists = JSONArray()
+        for (playlist in playlists) {
+            lists.put(JSONObject().put("name", playlist.name).put("songs", JSONArray(playlist.keys)))
+        }
+        return JSONObject()
+            .put("app", "NocheBeat")
+            .put("version", 1)
+            .put("favorites", JSONArray(favorites.toList()))
+            .put("playlists", lists)
+            .toString(2)
+    }
+
+    /** Suma lo del respaldo a lo que ya hay. Devuelve false si el archivo no sirve. */
+    fun importBackup(text: String): Boolean = runCatching {
+        val json = JSONObject(text)
+        require(json.has("favorites") || json.has("playlists"))
+        val favs = json.optJSONArray("favorites")?.let { a -> List(a.length()) { a.getString(it) } }
+            ?: emptyList()
+        val incoming = json.optJSONArray("playlists")?.let { a ->
+            List(a.length()) { i ->
+                val item = a.getJSONObject(i)
+                val songs = item.getJSONArray("songs")
+                Playlist(item.getString("name"), List(songs.length()) { songs.getString(it) })
+            }
+        } ?: emptyList()
+        favorites = favorites + favs
+        saved.edit().putStringSet("favorites", favorites).apply()
+        val merged = playlists.toMutableList()
+        for (list in incoming) {
+            val at = merged.indexOfFirst { it.name.equals(list.name, ignoreCase = true) }
+            if (at < 0) merged += list
+            else merged[at] = merged[at].copy(keys = (merged[at].keys + list.keys).distinct())
+        }
+        savePlaylists(merged)
+    }.isSuccess
+
     fun deletePlaylist(name: String) {
         savePlaylists(playlists.filterNot { it.name == name })
     }

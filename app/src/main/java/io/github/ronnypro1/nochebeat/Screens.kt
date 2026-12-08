@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -287,6 +289,7 @@ fun SettingsScreen(preferences: Preferences) {
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         SwitchRow("Avisar de versiones nuevas", preferences.checkUpdates, preferences::changeCheckUpdates)
         UpdateCheck()
+        BackupSection(preferences)
         SleepTimer(preferences)
     }
 }
@@ -424,6 +427,46 @@ private fun ChipRow(title: String, names: List<String>, selected: Int, onSelect:
                     .clickable { onSelect(index) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
+        }
+    }
+}
+
+/** Guardar y recuperar favoritos y listas en un archivo. */
+@Composable
+private fun BackupSection(preferences: Preferences) {
+    val context = LocalContext.current
+    val save = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val done = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(preferences.exportBackup().toByteArray())
+                } != null
+            }.getOrDefault(false)
+            Toast.makeText(context, if (done) "Respaldo guardado" else "No se pudo guardar", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+            }.getOrNull()
+            val done = text != null && preferences.importBackup(text)
+            Toast.makeText(
+                context,
+                if (done) "Respaldo recuperado" else "Ese archivo no es un respaldo de NocheBeat",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+    Text("Respaldo", color = Soft, modifier = Modifier.padding(top = 14.dp))
+    Text("Guarda tus favoritos y listas en un archivo. Al recuperarlo se suman a lo que ya tienes.",
+        color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
+    Row {
+        TextButton(onClick = { save.launch("nochebeat-respaldo.json") }) { Text("Guardar respaldo") }
+        TextButton(onClick = { restore.launch(arrayOf("application/json", "text/*", "*/*")) }) {
+            Text("Recuperar respaldo")
         }
     }
 }

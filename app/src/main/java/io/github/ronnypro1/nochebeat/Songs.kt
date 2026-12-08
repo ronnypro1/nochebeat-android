@@ -21,6 +21,8 @@ data class Song(
     /** Álbum al que pertenece (0 si no tiene). */
     val albumId: Long,
     val album: String,
+    /** Carpeta donde está el archivo, por ejemplo «Music/Rock/». */
+    val folder: String,
 )
 
 fun songUri(id: Long): Uri =
@@ -63,6 +65,7 @@ fun loadSongs(context: Context): List<Song> {
                 key = folder + name,
                 voice = Core.isVoiceNote(folder, name),
                 added = cursor.getLong(6),
+                folder = folder,
                 albumId = cursor.getLong(7),
                 album = cursor.getString(8)
                     ?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING && it != "<unknown>" }

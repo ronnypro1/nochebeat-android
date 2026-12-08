@@ -46,27 +46,10 @@ class PlaybackService : MediaSessionService() {
         saved.edit().putLong("sleep_at", 0L).apply()
     }
 
-    // Unos tres cuadros por segundo para las barras del widget, solo mientras suena.
-    private val widgetTick = object : Runnable {
-        override fun run() {
-            val player = session?.player ?: return
-            if (!player.isPlaying) return
-            NowPlayingWidget.frame(
-                this@PlaybackService, player.currentPosition,
-                player.duration.coerceAtLeast(0L), Spectrum.bars(),
-            )
-            handler.postDelayed(this, 333L)
-        }
-    }
-
-    /** Aleatorio y repetir llegan desde los botones del widget. */
+    /** Repetir y favorito llegan desde los botones del widget. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val player = session?.player
         when (intent?.action) {
-            NowPlayingWidget.ACTION_SHUFFLE -> {
-                if (player != null) player.shuffleModeEnabled = !player.shuffleModeEnabled
-                return START_NOT_STICKY
-            }
             NowPlayingWidget.ACTION_REPEAT -> {
                 if (player != null) {
                     player.repeatMode = when (player.repeatMode) {
@@ -75,6 +58,12 @@ class PlaybackService : MediaSessionService() {
                         else -> Player.REPEAT_MODE_OFF
                     }
                 }
+                return START_NOT_STICKY
+            }
+            NowPlayingWidget.ACTION_FAVORITE -> {
+                NowPlayingWidget.toggleFavorite(
+                    this, player?.currentMediaItem?.mediaId?.toLongOrNull(),
+                )
                 return START_NOT_STICKY
             }
         }
@@ -111,9 +100,7 @@ class PlaybackService : MediaSessionService() {
                         Player.EVENT_MEDIA_ITEM_TRANSITION,
                         Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_MEDIA_METADATA_CHANGED,
-                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                         Player.EVENT_REPEAT_MODE_CHANGED,
-                        Player.EVENT_POSITION_DISCONTINUITY,
                     )
                 ) {
                     val item = player.currentMediaItem ?: return
@@ -123,14 +110,8 @@ class PlaybackService : MediaSessionService() {
                         item.mediaMetadata.title?.toString() ?: "",
                         item.mediaMetadata.artist?.toString() ?: "",
                         player.isPlaying,
-                        player.shuffleModeEnabled,
                         player.repeatMode,
-                        player.currentPosition,
-                        player.duration.coerceAtLeast(0L),
                     )
-                    // Las barras del widget se mueven mientras suena y se detienen al parar.
-                    handler.removeCallbacks(widgetTick)
-                    if (player.isPlaying) handler.post(widgetTick)
                 }
             }
         })
@@ -189,7 +170,6 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         saved.unregisterOnSharedPreferenceChangeListener(onSetting)
         handler.removeCallbacks(sleepNow)
-        handler.removeCallbacks(widgetTick)
         equalizer?.release()
         equalizer = null
         session?.run {

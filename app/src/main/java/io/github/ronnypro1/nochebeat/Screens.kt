@@ -266,15 +266,20 @@ fun SettingsScreen(preferences: Preferences) {
             ChipRow("Forma", VisualShapes, preferences.visualShape, preferences::changeVisualShape)
             ChipRow("Color de las barras", VisualColors, preferences.visualColor, preferences::changeVisualColor)
         }
-        SwitchRow("Widget en la pantalla de inicio", preferences.widgetOn) { on ->
-            preferences.changeWidget(on)
-            applyWidget(context, on, preferences.widgetDesign)
+        SwitchRow("Widget en la pantalla de inicio", preferences.widgetOn) {
+            preferences.changeWidget(it)
+            NowPlayingWidget.setEnabled(context, it)
         }
         if (preferences.widgetOn) {
-            ChipRow("Diseño del widget", NowPlayingWidget.Names, preferences.widgetDesign) { design ->
-                preferences.changeWidgetDesign(design)
-                applyWidget(context, true, design)
-            }
+            TextButton(onClick = {
+                if (!NowPlayingWidget.requestPin(context)) {
+                    Toast.makeText(
+                        context,
+                        "Mantén pulsada la pantalla de inicio y elige Widgets > NocheBeat",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }) { Text("Añadir a la pantalla de inicio") }
         }
         SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
         SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)
@@ -420,15 +425,5 @@ private fun ChipRow(title: String, names: List<String>, selected: Int, onSelect:
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-    }
-}
-
-private fun applyWidget(context: android.content.Context, on: Boolean, design: Int) {
-    NowPlayingWidget.apply(context, on, design) {
-        Toast.makeText(
-            context,
-            "Mantén pulsada la pantalla de inicio y elige Widgets > NocheBeat",
-            Toast.LENGTH_LONG,
-        ).show()
     }
 }

@@ -40,12 +40,8 @@ class Preferences(context: Context) {
     var visualColor by mutableStateOf(saved.getInt("visual_color", 1))
         private set
 
-    /** Widget en la pantalla de inicio (apagado hasta que se active en Ajustes). */
-    var widgetOn by mutableStateOf(saved.getBoolean("widget_enabled", false))
-        private set
-
-    /** Diseño del widget: 0 compacto, 1 completo, 2 carátula, 3 anillo, 4 progreso. */
-    var widgetDesign by mutableStateOf(saved.getInt("widget_design", 1))
+    /** Widget en la pantalla de inicio disponible (encendido por defecto). */
+    var widgetOn by mutableStateOf(saved.getBoolean("widget_enabled", true))
         private set
 
     var showVisualizer by mutableStateOf(saved.getBoolean("visualizer", true))
@@ -94,7 +90,13 @@ class Preferences(context: Context) {
     )
         private set
 
+    // Los favoritos también se marcan desde el widget: la app los relee al cambiar.
+    private val onSaved = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "favorites") favorites = saved.getStringSet("favorites", null)?.toSet() ?: emptySet()
+    }
+
     init {
+        saved.registerOnSharedPreferenceChangeListener(onSaved)
         useAccent(accentChoice)
         useBlackTheme(accentChoice == Color.Black)
         useBackground(backgroundMode)
@@ -139,11 +141,6 @@ class Preferences(context: Context) {
     fun changeWidget(on: Boolean) {
         widgetOn = on
         saved.edit().putBoolean("widget_enabled", on).apply()
-    }
-
-    fun changeWidgetDesign(design: Int) {
-        widgetDesign = design
-        saved.edit().putInt("widget_design", design).apply()
     }
 
     fun changeVisualizer(show: Boolean) {

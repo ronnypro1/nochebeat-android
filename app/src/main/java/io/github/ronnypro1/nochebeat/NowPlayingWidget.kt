@@ -158,7 +158,7 @@ class NowPlayingWidget : AppWidgetProvider() {
 
             val picture = if (id >= 0) {
                 runCatching {
-                    context.contentResolver.loadThumbnail(songUri(id), Size(256, 256), null)
+                    context.contentResolver.loadThumbnail(songUri(id), Size(512, 512), null)
                 }.getOrNull()
             } else null
             // Fondo oscuro con el color de la carátula; si no hay carátula, el de acento.

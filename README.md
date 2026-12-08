@@ -59,6 +59,8 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Widget 4×2 para la pantalla de inicio: carátula, título, artista y botones repetir, anterior, reproducir, siguiente y favorito, con el fondo teñido por la carátula; se activa y se añade desde Ajustes
 - Buscador en forma de píldora y orden por título, artista o recientes con botones
 - Sección Álbumes: cuadrícula con carátula, número de canciones y botón de reproducir
+- Sección Carpetas para navegar la música por las carpetas del dispositivo
+- Respaldo de favoritos y listas en un archivo (guardar y recuperar desde Ajustes)
 - Animaciones: carátula que late con los graves, corazón, botón de reproducir y cambios de pestaña
 - Separa los audios de WhatsApp, TikTok, las grabaciones y los tonos en su propia sección «Audios» (se pueden incluir también en Canciones desde Ajustes)
 - Diseño adaptado a teléfono y tablet

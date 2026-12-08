@@ -41,6 +41,12 @@ class NowPlayingWidget : AppWidgetProvider() {
         super.onReceive(context, intent)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle,
+    ) {
+        refresh(context, null)
+    }
+
     override fun onDeleted(context: Context, ids: IntArray) {
         Toast.makeText(context, "Widget quitado de la pantalla de inicio", Toast.LENGTH_SHORT).show()
     }
@@ -74,7 +80,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                 try {
                     val manager = AppWidgetManager.getInstance(app)
                     val ids = manager.getAppWidgetIds(component(app))
-                    if (ids.isNotEmpty()) manager.updateAppWidget(ids, build(app))
+                    for (id in ids) manager.updateAppWidget(id, build(app, layoutFor(app, manager, id)))
                 } finally {
                     done?.invoke()
                 }
@@ -147,7 +153,25 @@ class NowPlayingWidget : AppWidgetProvider() {
             )
         }
 
-        private fun build(context: Context): RemoteViews {
+        /** Elige el diseño según el alto actual del widget, para que el contenido llene el espacio. */
+        private fun layoutFor(context: Context, manager: AppWidgetManager, id: Int): Int {
+            val options = manager.getAppWidgetOptions(id)
+            val portrait = context.resources.configuration.orientation !=
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val height = options.getInt(
+                if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+                else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+                170,
+            )
+            return when {
+                height < 120 -> R.layout.widget_now_playing_s
+                height < 200 -> R.layout.widget_now_playing
+                height < 290 -> R.layout.widget_now_playing_l
+                else -> R.layout.widget_now_playing_xl
+            }
+        }
+
+        private fun build(context: Context, layout: Int): RemoteViews {
             val widget = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val settings = context.getSharedPreferences("nochebeat", Context.MODE_PRIVATE)
             val id = widget.getLong("id", -1L)
@@ -164,7 +188,7 @@ class NowPlayingWidget : AppWidgetProvider() {
             // Fondo oscuro con el color de la carátula; si no hay carátula, el de acento.
             val background = picture?.let { backgroundFrom(it) } ?: tint(accent)
 
-            val views = RemoteViews(context.packageName, R.layout.widget_now_playing)
+            val views = RemoteViews(context.packageName, layout)
             views.setTextViewText(R.id.widget_title, widget.getString("title", "")?.ifEmpty { null } ?: "NocheBeat")
             views.setTextViewText(R.id.widget_artist, widget.getString("artist", "")?.ifEmpty { null } ?: "Toca para abrir")
             if (picture != null) views.setImageViewBitmap(R.id.widget_cover, rounded(picture))

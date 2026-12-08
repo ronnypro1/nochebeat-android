@@ -271,6 +271,7 @@ fun SettingsScreen(preferences: Preferences) {
         SwitchRow("Widget en la pantalla de inicio", preferences.widgetOn) {
             preferences.changeWidget(it)
             NowPlayingWidget.setEnabled(context, it)
+            Toast.makeText(context, if (it) "Widget activado" else "Widget desactivado", Toast.LENGTH_SHORT).show()
         }
         if (preferences.widgetOn) {
             TextButton(onClick = {

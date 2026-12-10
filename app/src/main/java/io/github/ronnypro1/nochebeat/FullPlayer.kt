@@ -135,12 +135,12 @@ fun FullPlayer(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = sheet::close) {
-                Icon(painterResource(R.drawable.ic_down), "Cerrar", tint = Soft)
+                Icon(painterResource(R.drawable.ic_down), t("Cerrar"), tint = Soft)
             }
-            Text("Reproduciendo", color = Muted, textAlign = TextAlign.Center,
+            Text(t("Reproduciendo"), color = Muted, textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f))
             IconButton(onClick = { showLyrics = !showLyrics }) {
-                Icon(painterResource(R.drawable.ic_lyrics), "Letra",
+                Icon(painterResource(R.drawable.ic_lyrics), t("Letra"),
                     tint = if (showLyrics) Accent else Soft)
             }
         }
@@ -184,9 +184,9 @@ fun FullPlayer(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(state.title, color = Soft, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                Text(label(state.title), color = Soft, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(state.artist, color = Muted, fontSize = 16.sp, maxLines = 1,
+                Text(label(state.artist), color = Muted, fontSize = 16.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
             if (current != null) Heart(current, preferences)

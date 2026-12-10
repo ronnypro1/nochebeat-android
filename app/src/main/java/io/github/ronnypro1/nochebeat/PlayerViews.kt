@@ -93,9 +93,9 @@ fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = f
 @Composable
 fun SongTexts(title: String, artist: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(title, color = color, fontWeight = FontWeight.Bold, maxLines = 1,
+        Text(label(title), color = color, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
-        Text(artist, color = Muted, fontSize = 13.sp, maxLines = 1,
+        Text(label(artist), color = Muted, fontSize = 13.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
 }
@@ -117,7 +117,7 @@ fun Heart(song: Song, preferences: Preferences) {
     IconButton(onClick = { preferences.toggleFavorite(song.key) }, modifier = Modifier.size(40.dp)) {
         Icon(
             painterResource(if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart),
-            if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+            if (favorite) t("Quitar de favoritos") else t("Añadir a favoritos"),
             Modifier.size(22.dp).graphicsLayer {
                 scaleX = pop.value
                 scaleY = pop.value
@@ -185,18 +185,18 @@ fun Controls(state: PlayerState, songs: List<Song>) {
         else -> R.drawable.ic_repeat
     }
     val repeatName = when (state.mode) {
-        0 -> "No repetir"
-        3 -> "Repetir canción"
-        else -> "Repetir lista"
+        0 -> t("No repetir")
+        3 -> t("Repetir canción")
+        else -> t("Repetir lista")
     }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Control(R.drawable.ic_shuffle, "Aleatorio", if (state.shuffle) Accent else Muted,
+        Control(R.drawable.ic_shuffle, t("Aleatorio"), if (state.shuffle) Accent else Muted,
             state::toggleShuffle)
-        Control(R.drawable.ic_prev, "Anterior", Soft, state::previous)
+        Control(R.drawable.ic_prev, t("Anterior"), Soft, state::previous)
         Box(
             Modifier
                 .then(if (state.playing) Modifier.pulsing() else Modifier)
@@ -206,13 +206,13 @@ fun Controls(state: PlayerState, songs: List<Song>) {
             IconButton(onClick = { state.toggle(songs) }, modifier = Modifier.size(68.dp)) {
                 Icon(
                     painterResource(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play),
-                    if (state.playing) "Pausar" else "Reproducir",
+                    if (state.playing) t("Pausar") else t("Reproducir"),
                     Modifier.size(34.dp),
                     tint = OnAccent,
                 )
             }
         }
-        Control(R.drawable.ic_next, "Siguiente", Soft, state::next)
+        Control(R.drawable.ic_next, t("Siguiente"), Soft, state::next)
         Control(repeatIcon, repeatName, if (state.mode == 0) Muted else Accent, state::cycleMode)
     }
 }
@@ -317,14 +317,14 @@ fun PlayerPanel(
                 RingCover(state.currentId, side, bars, preferences.visualColor)
             } else AnimatedCover(state.currentId, side)
         }
-        Text(state.title.ifEmpty { "NocheBeat" }, color = Soft, fontSize = 20.sp,
+        Text(label(state.title).ifEmpty { "NocheBeat" }, color = Soft, fontSize = 20.sp,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(state.artist.ifEmpty { "Toca una canción" }, color = Muted, maxLines = 1,
+        Text(label(state.artist).ifEmpty { t("Toca una canción") }, color = Muted, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (current != null) Heart(current, preferences)
             IconButton(onClick = { showLyrics = !showLyrics }) {
-                Icon(painterResource(R.drawable.ic_lyrics), "Letra",
+                Icon(painterResource(R.drawable.ic_lyrics), t("Letra"),
                     tint = if (showLyrics) Accent else Soft)
             }
         }

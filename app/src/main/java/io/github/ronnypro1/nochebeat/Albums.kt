@@ -63,17 +63,17 @@ fun AlbumsScreen(
     if (opened != null) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { onOpen(null) }) { Text("‹ Álbumes") }
-                Text(opened.title, color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                TextButton(onClick = { onOpen(null) }) { Text(t("‹ Álbumes")) }
+                Text(label(opened.title), color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                TextButton(onClick = { state.play(opened.songs, 0) }) { Text("Reproducir") }
+                TextButton(onClick = { state.play(opened.songs, 0) }) { Text(t("Reproducir")) }
             }
             SongList(opened.songs, state, preferences)
         }
         return
     }
     Column(Modifier.fillMaxSize()) {
-        Text("Explorar por álbumes", color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+        Text(t("Explorar por álbumes"), color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
             modifier = Modifier.padding(vertical = 8.dp))
         LazyVerticalGrid(
             GridCells.Adaptive(150.dp),
@@ -86,7 +86,7 @@ fun AlbumsScreen(
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         Cover(album.songs.first().id, maxWidth)
                         Text(
-                            "${album.songs.size} " + if (album.songs.size == 1) "canción" else "canciones",
+                            if (album.songs.size == 1) t("1 canción") else t("%d canciones", album.songs.size),
                             color = Soft,
                             fontSize = 12.sp,
                             modifier = Modifier
@@ -106,12 +106,12 @@ fun AlbumsScreen(
                                 .clickable { state.play(album.songs, 0) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(painterResource(R.drawable.ic_play), "Reproducir álbum", tint = OnAccent)
+                            Icon(painterResource(R.drawable.ic_play), t("Reproducir álbum"), tint = OnAccent)
                         }
                     }
-                    Text(album.title, color = Soft, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(label(album.title), color = Soft, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    Text(album.artist, color = Muted, fontSize = 13.sp, maxLines = 1,
+                    Text(label(album.artist), color = Muted, fontSize = 13.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 }
             }

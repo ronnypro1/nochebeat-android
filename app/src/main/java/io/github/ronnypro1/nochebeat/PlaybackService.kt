@@ -73,6 +73,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         saved = getSharedPreferences("nochebeat", Context.MODE_PRIVATE)
+        I18n.load(this)
         // El audio pasa por SpectrumTap, que solo copia las muestras para el visualizador.
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(

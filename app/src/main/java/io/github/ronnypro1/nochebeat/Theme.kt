@@ -66,21 +66,21 @@ class Neon(val name: String, val color: Color)
 
 /** Los 14 colores de Linux y el Negro. */
 val NeonColors = listOf(
-    Neon("Magenta", Color(0xFFFF4FD8)),
-    Neon("Rosa", Color(0xFFFF3D8B)),
-    Neon("Rojo", Color(0xFFFF4D5E)),
-    Neon("Naranja", Color(0xFFFF8A3D)),
-    Neon("Ámbar", Color(0xFFFFC86B)),
-    Neon("Amarillo", Color(0xFFFFE94D)),
-    Neon("Lima", Color(0xFFB8FF3D)),
-    Neon("Verde", Color(0xFF7EE2AC)),
-    Neon("Turquesa", Color(0xFF2EF2D0)),
-    Neon("Cian", Color(0xFF4CC9E8)),
-    Neon("Azul", Color(0xFF5B8CFF)),
-    Neon("Índigo", Color(0xFF8174FF)),
-    Neon("Violeta", Color(0xFFB06BFF)),
-    Neon("Hielo", Color(0xFFDBE9FF)),
-    Neon("Negro", Color.Black),
+    Neon(tk("Magenta"), Color(0xFFFF4FD8)),
+    Neon(tk("Rosa"), Color(0xFFFF3D8B)),
+    Neon(tk("Rojo"), Color(0xFFFF4D5E)),
+    Neon(tk("Naranja"), Color(0xFFFF8A3D)),
+    Neon(tk("Ámbar"), Color(0xFFFFC86B)),
+    Neon(tk("Amarillo"), Color(0xFFFFE94D)),
+    Neon(tk("Lima"), Color(0xFFB8FF3D)),
+    Neon(tk("Verde"), Color(0xFF7EE2AC)),
+    Neon(tk("Turquesa"), Color(0xFF2EF2D0)),
+    Neon(tk("Cian"), Color(0xFF4CC9E8)),
+    Neon(tk("Azul"), Color(0xFF5B8CFF)),
+    Neon(tk("Índigo"), Color(0xFF8174FF)),
+    Neon(tk("Violeta"), Color(0xFFB06BFF)),
+    Neon(tk("Hielo"), Color(0xFFDBE9FF)),
+    Neon(tk("Negro"), Color.Black),
 )
 
 private var chosen by mutableStateOf(NeonColors[0].color)

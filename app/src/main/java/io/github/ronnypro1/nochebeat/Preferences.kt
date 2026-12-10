@@ -84,6 +84,10 @@ class Preferences(context: Context) {
     var coverTheme by mutableStateOf(saved.getBoolean("cover_theme", true))
         private set
 
+    /** Idioma: 0 automático (el del teléfono), 1 español, 2 English. Cambia en vivo. */
+    var language by mutableIntStateOf(saved.getInt("language", I18n.AUTO))
+        private set
+
     /** Fondo: 0 morado, 1 negro puro (AMOLED), 2 claro. */
     var backgroundMode by mutableIntStateOf(
         saved.getInt("background_mode", if (saved.getBoolean("black_bg", false)) 1 else 0),
@@ -96,6 +100,7 @@ class Preferences(context: Context) {
     }
 
     init {
+        I18n.mode = language
         saved.registerOnSharedPreferenceChangeListener(onSaved)
         useAccent(accentChoice)
         useBlackTheme(accentChoice == Color.Black)
@@ -195,6 +200,12 @@ class Preferences(context: Context) {
         backgroundMode = mode
         saved.edit().putInt("background_mode", mode).apply()
         useBackground(mode)
+    }
+
+    fun changeLanguage(mode: Int) {
+        language = mode
+        saved.edit().putInt("language", mode).apply()
+        I18n.mode = mode
     }
 
     fun changeEqualizer(on: Boolean) {

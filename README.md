@@ -58,6 +58,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Eliminar canciones y audios del dispositivo desde el menú de los tres puntos, con confirmación y el permiso de Android
 - Widget 4×2 para la pantalla de inicio: carátula, título, artista y botones repetir, anterior, reproducir, siguiente y favorito, con el fondo teñido por la carátula; se activa y se añade desde Ajustes
 - Buscador en forma de píldora y orden por título, artista o recientes con botones
+- Español e inglés: en Ajustes, «Idioma / Language» (Automático, Español o English); el cambio se ve al instante, también en el widget. En Automático usa el idioma del teléfono (español, o inglés en cualquier otro caso)
 - Sección Álbumes: cuadrícula con carátula, número de canciones y botón de reproducir
 - Sección Carpetas para navegar la música por las carpetas del dispositivo
 - Respaldo de favoritos y listas en un archivo (guardar y recuperar desde Ajustes)

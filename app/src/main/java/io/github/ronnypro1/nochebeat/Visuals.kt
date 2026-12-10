@@ -67,8 +67,8 @@ fun rememberBars(state: PlayerState, enabled: Boolean): State<FloatArray> {
 /** Energía de los graves (0 a 1), para hacer latir la carátula. */
 fun bassOf(bars: FloatArray): Float = if (bars.size >= 4) bars.take(4).average().toFloat() else 0f
 
-val VisualShapes = listOf("Barras", "Bloques", "Anillo")
-val VisualColors = listOf("Mi color", "Degradado", "Arcoíris", "Por altura")
+val VisualShapes = listOf(tk("Barras"), tk("Bloques"), tk("Anillo"))
+val VisualColors = listOf(tk("Mi color"), tk("Degradado"), tk("Arcoíris"), tk("Por altura"))
 const val RING = 2
 
 private const val SLOTS = 48

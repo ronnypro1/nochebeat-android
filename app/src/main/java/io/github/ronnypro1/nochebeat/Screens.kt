@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,22 +77,22 @@ fun ListsScreen(
         val songs = opened.keys.mapNotNull { byKey[it] }
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { onOpen(null) }) { Text("‹ Listas") }
+                TextButton(onClick = { onOpen(null) }) { Text(t("‹ Listas")) }
                 Text(opened.name, color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
                     maxLines = 1, modifier = Modifier.weight(1f))
-                TextButton(onClick = { deleting = opened.name }) { Text("Borrar") }
+                TextButton(onClick = { deleting = opened.name }) { Text(t("Borrar")) }
             }
             if (songs.isEmpty()) {
-                Hint("Esta lista está vacía. Toca los tres puntos de una canción para añadirla.")
+                Hint(t("Esta lista está vacía. Toca los tres puntos de una canción para añadirla."))
             } else {
                 SongList(songs, state, preferences)
             }
         }
     } else {
         Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = { creating = true }) { Text("+ Nueva lista") }
+            TextButton(onClick = { creating = true }) { Text(t("+ Nueva lista")) }
             if (preferences.playlists.isEmpty()) {
-                Hint("Aún no tienes listas. Crea una o usa los tres puntos de una canción.")
+                Hint(t("Aún no tienes listas. Crea una o usa los tres puntos de una canción."))
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(preferences.playlists, key = { it.name }) { list ->
@@ -106,7 +107,7 @@ fun ListsScreen(
                         ) {
                             Text(list.name, color = Soft, fontWeight = FontWeight.Bold,
                                 maxLines = 1, modifier = Modifier.weight(1f))
-                            Text(if (count == 1) "1 canción" else "$count canciones",
+                            Text(if (count == 1) t("1 canción") else t("%d canciones", count),
                                 color = Muted, fontSize = 13.sp)
                         }
                     }
@@ -117,7 +118,7 @@ fun ListsScreen(
 
     if (creating) {
         NameDialog(
-            title = "Nueva lista",
+            title = t("Nueva lista"),
             onDone = { name ->
                 val created = preferences.createPlaylist(name)
                 if (created) creating = false
@@ -129,16 +130,16 @@ fun ListsScreen(
     deleting?.let { name ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("¿Borrar «$name»?") },
-            text = { Text("Las canciones no se borran, solo la lista.") },
+            title = { Text(t("¿Borrar «%s»?", name)) },
+            text = { Text(t("Las canciones no se borran, solo la lista.")) },
             confirmButton = {
                 TextButton(onClick = {
                     preferences.deletePlaylist(name)
                     deleting = null
                     onOpen(null)
-                }) { Text("Borrar") }
+                }) { Text(t("Borrar")) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(t("Cancelar")) } },
         )
     }
 }
@@ -155,9 +156,9 @@ fun Hint(text: String) {
 }
 
 private val Presets = listOf(
-    "Plano" to Triple(0, 0, 0),
-    "Más graves" to Triple(7, 0, 1),
-    "Voces" to Triple(-2, 5, 2),
+    tk("Plano") to Triple(0, 0, 0),
+    tk("Más graves") to Triple(7, 0, 1),
+    tk("Voces") to Triple(-2, 5, 2),
 )
 
 /** Pestaña Ecualizador: graves, medios y agudos, igual que en Linux. */
@@ -165,30 +166,30 @@ private val Presets = listOf(
 fun EqualizerScreen(preferences: Preferences) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Activar ecualizador", color = Soft, modifier = Modifier.weight(1f))
+            Text(t("Activar ecualizador"), color = Soft, modifier = Modifier.weight(1f))
             Switch(preferences.equalizerOn, preferences::changeEqualizer)
         }
-        GainSlider("Graves", preferences.bass) {
+        GainSlider(t("Graves"), preferences.bass) {
             preferences.changeGains(it, preferences.middle, preferences.treble)
         }
-        GainSlider("Medios", preferences.middle) {
+        GainSlider(t("Medios"), preferences.middle) {
             preferences.changeGains(preferences.bass, it, preferences.treble)
         }
-        GainSlider("Agudos", preferences.treble) {
+        GainSlider(t("Agudos"), preferences.treble) {
             preferences.changeGains(preferences.bass, preferences.middle, it)
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((name, gains) in Presets) {
                 val selected = preferences.bass == gains.first &&
                     preferences.middle == gains.second && preferences.treble == gains.third
-                Pill(name, selected) {
+                Pill(t(name), selected) {
                     preferences.changeGains(gains.first, gains.second, gains.third)
                     preferences.changeEqualizer(true)
                 }
             }
         }
         Text(
-            "Se aplica a todo lo que suena en NocheBeat.",
+            t("Se aplica a todo lo que suena en NocheBeat."),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp),
         )
     }
@@ -215,11 +216,13 @@ private fun GainSlider(name: String, value: Int, onChange: (Int) -> Unit) {
 fun SettingsScreen(preferences: Preferences) {
     val context = LocalContext.current
     // Que el widget estrene el color de acento elegido.
-    LaunchedEffect(preferences.accentChoice) { NowPlayingWidget.refresh(context, null) }
+    LaunchedEffect(preferences.accentChoice, preferences.language) { NowPlayingWidget.refresh(context, null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Color fijo", color = Soft, fontWeight = FontWeight.Bold,
+        // Título bilingüe a propósito: se entiende aunque la app esté en otro idioma.
+        ChipRow(t("Idioma / Language"), LanguageNames, preferences.language, preferences::changeLanguage)
+        Text(t("Color fijo"), color = Soft, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 4.dp))
-        Text("Se usa cuando «Color según la carátula» está apagado.", color = Muted,
+        Text(t("Se usa cuando «Color según la carátula» está apagado."), color = Muted,
             fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
         for (row in NeonColors.chunked(7)) {
             Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -232,10 +235,10 @@ fun SettingsScreen(preferences: Preferences) {
         val custom = NeonColors.none { it.color.toArgb() == preferences.accentChoice.toArgb() }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
             if (custom) {
-                ColorDot(Neon("Personalizado", preferences.accentChoice), selected = true) { picking = true }
+                ColorDot(Neon(tk("Personalizado"), preferences.accentChoice), selected = true) { picking = true }
                 Spacer(Modifier.width(10.dp))
             }
-            TextButton(onClick = { picking = true }) { Text("Otro color…", color = Accent) }
+            TextButton(onClick = { picking = true }) { Text(t("Otro color…"), color = Accent) }
         }
         if (picking) {
             ColorPickerDialog(
@@ -244,13 +247,13 @@ fun SettingsScreen(preferences: Preferences) {
                 onDismiss = { picking = false },
             )
         }
-        SwitchRow("Color según la carátula", preferences.coverTheme, preferences::changeCoverTheme)
-        Text("Fondo", color = Soft, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+        SwitchRow(t("Color según la carátula"), preferences.coverTheme, preferences::changeCoverTheme)
+        Text(t("Fondo"), color = Soft, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Morado", "Negro", "Claro").forEachIndexed { index, name ->
+            listOf(tk("Morado"), tk("Negro"), tk("Claro")).forEachIndexed { index, name ->
                 val on = preferences.backgroundMode == index
                 Text(
-                    name,
+                    t(name),
                     color = if (on) OnAccent else Soft,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier
@@ -261,34 +264,34 @@ fun SettingsScreen(preferences: Preferences) {
                 )
             }
         }
-        Text("Negro es para pantallas AMOLED. Con el fondo Claro, el color Negro es un negro de verdad.",
+        Text(t("Negro es para pantallas AMOLED. Con el fondo Claro, el color Negro es un negro de verdad."),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
-        SwitchRow("Mostrar visualizador", preferences.showVisualizer, preferences::changeVisualizer)
+        SwitchRow(t("Mostrar visualizador"), preferences.showVisualizer, preferences::changeVisualizer)
         if (preferences.showVisualizer) {
-            ChipRow("Forma", VisualShapes, preferences.visualShape, preferences::changeVisualShape)
-            ChipRow("Color de las barras", VisualColors, preferences.visualColor, preferences::changeVisualColor)
+            ChipRow(t("Forma"), VisualShapes, preferences.visualShape, preferences::changeVisualShape)
+            ChipRow(t("Color de las barras"), VisualColors, preferences.visualColor, preferences::changeVisualColor)
         }
-        SwitchRow("Widget en la pantalla de inicio", preferences.widgetOn) {
+        SwitchRow(t("Widget en la pantalla de inicio"), preferences.widgetOn) {
             preferences.changeWidget(it)
             NowPlayingWidget.setEnabled(context, it)
-            Toast.makeText(context, if (it) "Widget activado" else "Widget desactivado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (it) t("Widget activado") else t("Widget desactivado"), Toast.LENGTH_SHORT).show()
         }
         if (preferences.widgetOn) {
             TextButton(onClick = {
                 if (!NowPlayingWidget.requestPin(context)) {
                     Toast.makeText(
                         context,
-                        "Mantén pulsada la pantalla de inicio y elige Widgets > NocheBeat",
+                        t("Mantén pulsada la pantalla de inicio y elige Widgets > NocheBeat"),
                         Toast.LENGTH_LONG,
                     ).show()
                 }
-            }) { Text("Añadir a la pantalla de inicio") }
+            }) { Text(t("Añadir a la pantalla de inicio")) }
         }
-        SwitchRow("Incluir audios y grabaciones en Canciones", preferences.showVoice, preferences::changeShowVoice)
-        SwitchRow("Buscar letras en internet", preferences.onlineLyrics, preferences::changeOnlineLyrics)
-        Text("Para las canciones que no traen letra. Envía el título y el artista a lrclib.net.",
+        SwitchRow(t("Incluir audios y grabaciones en Canciones"), preferences.showVoice, preferences::changeShowVoice)
+        SwitchRow(t("Buscar letras en internet"), preferences.onlineLyrics, preferences::changeOnlineLyrics)
+        Text(t("Para las canciones que no traen letra. Envía el título y el artista a lrclib.net."),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
-        SwitchRow("Avisar de versiones nuevas", preferences.checkUpdates, preferences::changeCheckUpdates)
+        SwitchRow(t("Avisar de versiones nuevas"), preferences.checkUpdates, preferences::changeCheckUpdates)
         UpdateCheck()
         BackupSection(preferences)
         SleepTimer(preferences)
@@ -307,7 +310,7 @@ private fun ColorDot(neon: Neon, selected: Boolean, onClick: () -> Unit) {
                 if (selected) Soft else Muted,
                 CircleShape,
             )
-            .semantics { contentDescription = neon.name }
+            .semantics { contentDescription = t(neon.name) }
             .clickable(onClick = onClick),
     ) {}
 }
@@ -324,27 +327,27 @@ private fun ColorPickerDialog(initial: Color, onPick: (Color) -> Unit, onDismiss
     val color = Color.hsv(hue, saturation, brightness)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Otro color") },
+        title = { Text(t("Otro color")) },
         text = {
             Column {
                 Box(
                     Modifier.fillMaxWidth().height(56.dp)
                         .clip(RoundedCornerShape(16.dp)).background(color),
                 )
-                Text("Tono", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                Text(t("Tono"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                 Box(
                     Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
                         .background(Brush.horizontalGradient(List(7) { Color.hsv(it * 60f, 1f, 1f) })),
                 )
                 Slider(hue, { hue = it }, valueRange = 0f..360f)
-                Text("Intensidad", color = Muted, fontSize = 13.sp)
+                Text(t("Intensidad"), color = Muted, fontSize = 13.sp)
                 Slider(saturation, { saturation = it })
-                Text("Brillo", color = Muted, fontSize = 13.sp)
+                Text(t("Brillo"), color = Muted, fontSize = 13.sp)
                 Slider(brightness, { brightness = it }, valueRange = 0.35f..1f)
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(color) }) { Text("Aceptar", color = Accent) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Muted) } },
+        confirmButton = { TextButton(onClick = { onPick(color) }) { Text(t("Aceptar"), color = Accent) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancelar"), color = Muted) } },
     )
 }
 
@@ -370,15 +373,15 @@ private fun SleepTimer(preferences: Preferences) {
             delay(1000)
         }
     }
-    Text("Temporizador para dormir", color = Soft, fontWeight = FontWeight.Bold,
+    Text(t("Temporizador para dormir"), color = Soft, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
     Row {
-        for (minutes in listOf(15, 30, 60)) Pill("$minutes min", false) { preferences.setSleep(minutes) }
-        Pill("Apagar", preferences.sleepAt == 0L) { preferences.setSleep(0) }
+        for (minutes in listOf(15, 30, 60)) Pill(t("%d min", minutes), false) { preferences.setSleep(minutes) }
+        Pill(t("Apagar"), preferences.sleepAt == 0L) { preferences.setSleep(0) }
     }
     if (preferences.sleepAt > 0L) {
         val left = ((preferences.sleepAt - now) / 1000).coerceAtLeast(0)
-        Text("La música se pausa en %d:%02d".format(left / 60, left % 60),
+        Text(t("La música se pausa en %d:%02d", left / 60, left % 60),
             color = Accent, fontSize = 13.sp)
     }
 }
@@ -388,23 +391,29 @@ private fun SleepTimer(preferences: Preferences) {
 private fun UpdateCheck() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var message by remember { mutableStateOf("Versión instalada: ${installedVersion(context)}") }
-    var searching by remember { mutableStateOf(false) }
+    // 0 sin buscar, 1 buscando, 2 hay versión nueva, 3 ya está al día
+    var status by remember { mutableIntStateOf(0) }
+    var foundVersion by remember { mutableStateOf("") }
+    val searching = status == 1
+    val message = when (status) {
+        1 -> t("Buscando…")
+        2 -> t("Hay una versión nueva: %s", foundVersion)
+        3 -> t("Ya tienes la última versión (%s)", installedVersion(context))
+        else -> t("Versión instalada: %s", installedVersion(context))
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(message, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         TextButton(
             enabled = !searching,
             onClick = {
-                searching = true
-                message = "Buscando…"
+                status = 1
                 scope.launch {
                     val found = withContext(Dispatchers.IO) { checkForUpdate(context) }
-                    message = if (found != null) "Hay una versión nueva: ${found.version}"
-                    else "Ya tienes la última versión (${installedVersion(context)})"
-                    searching = false
+                    foundVersion = found?.version ?: ""
+                    status = if (found != null) 2 else 3
                 }
             },
-        ) { Text("Buscar ahora") }
+        ) { Text(t("Buscar ahora")) }
     }
 }
 
@@ -419,7 +428,7 @@ private fun ChipRow(title: String, names: List<String>, selected: Int, onSelect:
         names.forEachIndexed { index, name ->
             val on = selected == index
             Text(
-                name,
+                t(name),
                 color = if (on) OnAccent else Soft,
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier
@@ -445,7 +454,7 @@ private fun BackupSection(preferences: Preferences) {
                     it.write(preferences.exportBackup().toByteArray())
                 } != null
             }.getOrDefault(false)
-            Toast.makeText(context, if (done) "Respaldo guardado" else "No se pudo guardar", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (done) t("Respaldo guardado") else t("No se pudo guardar"), Toast.LENGTH_SHORT).show()
         }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -456,18 +465,18 @@ private fun BackupSection(preferences: Preferences) {
             val done = text != null && preferences.importBackup(text)
             Toast.makeText(
                 context,
-                if (done) "Respaldo recuperado" else "Ese archivo no es un respaldo de NocheBeat",
+                if (done) t("Respaldo recuperado") else t("Ese archivo no es un respaldo de NocheBeat"),
                 Toast.LENGTH_SHORT,
             ).show()
         }
     }
-    Text("Respaldo", color = Soft, modifier = Modifier.padding(top = 14.dp))
-    Text("Guarda tus favoritos y listas en un archivo. Al recuperarlo se suman a lo que ya tienes.",
+    Text(t("Respaldo"), color = Soft, modifier = Modifier.padding(top = 14.dp))
+    Text(t("Guarda tus favoritos y listas en un archivo. Al recuperarlo se suman a lo que ya tienes."),
         color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
     Row {
-        TextButton(onClick = { save.launch("nochebeat-respaldo.json") }) { Text("Guardar respaldo") }
+        TextButton(onClick = { save.launch(t("nochebeat-respaldo.json")) }) { Text(t("Guardar respaldo")) }
         TextButton(onClick = { restore.launch(arrayOf("application/json", "text/*", "*/*")) }) {
-            Text("Recuperar respaldo")
+            Text(t("Recuperar respaldo"))
         }
     }
 }

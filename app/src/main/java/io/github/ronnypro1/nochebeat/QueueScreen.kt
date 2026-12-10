@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 fun QueueScreen(state: PlayerState) {
     val queue = state.queue
     if (queue.isEmpty()) {
-        Hint("La cola está vacía. Toca una canción para empezar.")
+        Hint(t("La cola está vacía. Toca una canción para empezar."))
         return
     }
     val list = rememberLazyListState(
@@ -34,7 +34,7 @@ fun QueueScreen(state: PlayerState) {
     )
     Column(Modifier.fillMaxSize()) {
         Text(
-            if (queue.size == 1) "1 canción en la cola" else "${queue.size} canciones en la cola",
+            if (queue.size == 1) t("1 canción en la cola") else t("%d canciones en la cola", queue.size),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
         )
         LazyColumn(Modifier.fillMaxSize(), state = list) {

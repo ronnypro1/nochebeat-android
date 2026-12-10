@@ -79,7 +79,7 @@ fun loadSongs(context: Context): List<Song> {
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id.toString())
     .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(songUri(id)).build())
-    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).build())
+    .setMediaMetadata(MediaMetadata.Builder().setTitle(label(title)).setArtist(label(artist)).build())
     .build()
 
 /** Milisegundos como 03:25. */

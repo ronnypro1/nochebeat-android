@@ -28,11 +28,11 @@ fun rememberSongDeleter(state: PlayerState, preferences: Preferences): (Song) ->
     fun finish(song: Song) {
         state.remove(song.id)
         preferences.forget(song)
-        Toast.makeText(context, "Eliminada: ${song.title}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, t("Eliminada: %s", song.title), Toast.LENGTH_SHORT).show()
     }
 
     fun failed() {
-        Toast.makeText(context, "No se pudo eliminar", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, t("No se pudo eliminar"), Toast.LENGTH_SHORT).show()
     }
 
     val launcher = rememberLauncherForActivityResult(

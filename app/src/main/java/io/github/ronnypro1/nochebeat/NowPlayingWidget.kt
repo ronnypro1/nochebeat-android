@@ -33,8 +33,9 @@ class NowPlayingWidget : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        I18n.load(context) // los avisos salen en el idioma elegido en Ajustes
         if (intent.action == ACTION_PINNED) {
-            Toast.makeText(context, "Widget añadido a la pantalla de inicio", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("Widget añadido a la pantalla de inicio"), Toast.LENGTH_LONG).show()
             refresh(context, null)
             return
         }
@@ -48,7 +49,7 @@ class NowPlayingWidget : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        Toast.makeText(context, "Widget quitado de la pantalla de inicio", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, t("Widget quitado de la pantalla de inicio"), Toast.LENGTH_SHORT).show()
     }
 
     companion object {
@@ -101,7 +102,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         fun requestPin(context: Context): Boolean {
             val manager = AppWidgetManager.getInstance(context)
             if (manager.getAppWidgetIds(component(context)).isNotEmpty()) {
-                Toast.makeText(context, "Ya tienes el widget en la pantalla de inicio", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, t("Ya tienes el widget en la pantalla de inicio"), Toast.LENGTH_LONG).show()
                 return true
             }
             if (Build.VERSION.SDK_INT < 26 || !manager.isRequestPinAppWidgetSupported) return false
@@ -172,6 +173,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         }
 
         private fun build(context: Context, layout: Int): RemoteViews {
+            I18n.load(context)
             val widget = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val settings = context.getSharedPreferences("nochebeat", Context.MODE_PRIVATE)
             val id = widget.getLong("id", -1L)
@@ -189,8 +191,8 @@ class NowPlayingWidget : AppWidgetProvider() {
             val background = picture?.let { backgroundFrom(it) } ?: tint(accent)
 
             val views = RemoteViews(context.packageName, layout)
-            views.setTextViewText(R.id.widget_title, widget.getString("title", "")?.ifEmpty { null } ?: "NocheBeat")
-            views.setTextViewText(R.id.widget_artist, widget.getString("artist", "")?.ifEmpty { null } ?: "Toca para abrir")
+            views.setTextViewText(R.id.widget_title, widget.getString("title", "")?.ifEmpty { null }?.let { label(it) } ?: "NocheBeat")
+            views.setTextViewText(R.id.widget_artist, widget.getString("artist", "")?.ifEmpty { null }?.let { label(it) } ?: t("Toca para abrir"))
             if (picture != null) views.setImageViewBitmap(R.id.widget_cover, rounded(picture))
             else views.setImageViewResource(R.id.widget_cover, R.mipmap.ic_launcher)
             views.setInt(R.id.widget_bg, "setColorFilter", background)
@@ -214,6 +216,13 @@ class NowPlayingWidget : AppWidgetProvider() {
             } == true
             views.setImageViewResource(R.id.widget_heart, if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart)
             views.setInt(R.id.widget_heart, "setColorFilter", if (favorite) Color.WHITE else dim)
+
+            // Los textos de accesibilidad también siguen el idioma elegido.
+            views.setContentDescription(R.id.widget_repeat, t("Repetir"))
+            views.setContentDescription(R.id.widget_prev, t("Anterior"))
+            views.setContentDescription(R.id.widget_play, t("Reproducir o pausar"))
+            views.setContentDescription(R.id.widget_next, t("Siguiente"))
+            views.setContentDescription(R.id.widget_heart, t("Favorito"))
 
             views.setOnClickPendingIntent(R.id.widget_prev, key(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
             views.setOnClickPendingIntent(R.id.widget_play, key(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))

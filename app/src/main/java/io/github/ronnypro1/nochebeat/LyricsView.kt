@@ -47,19 +47,19 @@ fun LyricsPanel(state: PlayerState, song: Song?, preferences: Preferences, modif
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         when (val shown = result) {
-            LyricsState.Loading -> Note("Buscando letra…")
-            LyricsState.Missing -> Note("No se encontró la letra de esta canción.")
+            LyricsState.Loading -> Note(t("Buscando letra…"))
+            LyricsState.Missing -> Note(t("No se encontró la letra de esta canción."))
             LyricsState.Offline -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Note("No se pudo buscar la letra.")
-                TextButton(onClick = { retry++ }) { Text("Reintentar", color = Accent) }
+                Note(t("No se pudo buscar la letra."))
+                TextButton(onClick = { retry++ }) { Text(t("Reintentar"), color = Accent) }
             }
             LyricsState.Disabled -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Note("Esta canción no trae letra.")
+                Note(t("Esta canción no trae letra."))
                 TextButton(onClick = { preferences.changeOnlineLyrics(true) }) {
-                    Text("Buscarla en internet", color = Accent)
+                    Text(t("Buscarla en internet"), color = Accent)
                 }
                 Text(
-                    "Se envía el título y el artista a lrclib.net. Se puede apagar en Ajustes.",
+                    t("Se envía el título y el artista a lrclib.net. Se puede apagar en Ajustes."),
                     color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )

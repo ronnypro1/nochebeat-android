@@ -77,7 +77,10 @@ private val AudioPermission =
     else Manifest.permission.READ_EXTERNAL_STORAGE
 
 private val Sections =
-    listOf("Canciones", "Álbumes", "Carpetas", "Favoritos", "Audios", "Listas", "Cola", "Ecualizador", "Ajustes")
+    listOf(
+        tk("Canciones"), tk("Álbumes"), tk("Carpetas"), tk("Favoritos"), tk("Audios"),
+        tk("Listas"), tk("Cola"), tk("Ecualizador"), tk("Ajustes"),
+    )
 private const val SONGS = 0
 private const val ALBUMS = 1
 private const val FOLDERS = 2
@@ -216,7 +219,7 @@ fun HomeScreen(preferences: Preferences) {
                     Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
                 ) {
                     Sections.forEachIndexed { index, name ->
-                        Pill(name, section == index) { section = index }
+                        Pill(t(name), section == index) { section = index }
                     }
                 }
                 AnimatedContent(
@@ -232,16 +235,16 @@ fun HomeScreen(preferences: Preferences) {
                         SETTINGS -> SettingsScreen(preferences)
                         else -> when {
                             !allowed -> Message(
-                                "NocheBeat necesita permiso para ver tu música.",
-                                "Dar permiso",
+                                t("NocheBeat necesita permiso para ver tu música."),
+                                t("Dar permiso"),
                             ) { ask.launch(AudioPermission) }
-                            songs == null -> Message("Buscando canciones…")
+                            songs == null -> Message(t("Buscando canciones…"))
                             target == FAVORITES && visible.isEmpty() ->
-                                Message("Toca el corazón de una canción para guardarla aquí.")
+                                Message(t("Toca el corazón de una canción para guardarla aquí."))
                             target == AUDIOS && visible.isEmpty() ->
-                                Message("No hay audios de chat, grabaciones ni sonidos de TikTok.")
+                                Message(t("No hay audios de chat, grabaciones ni sonidos de TikTok."))
                             visible.isEmpty() ->
-                                Message("No se encontró música en este dispositivo.")
+                                Message(t("No se encontró música en este dispositivo."))
                             target == ALBUMS ->
                                 AlbumsScreen(normal, state, preferences, openAlbum) { openAlbum = it }
                             target == FOLDERS ->
@@ -367,23 +370,23 @@ private fun UpdateBanner(release: Release, onLater: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (phase) {
-                    1 -> if (progress >= 0) "Descargando ${release.version}… ${(progress * 100).toInt()}%"
-                         else "Descargando ${release.version}…"
-                    2 -> "Lista la versión ${release.version}"
-                    3 -> "No se pudo descargar"
-                    else -> "Hay una versión nueva: ${release.version}"
+                    1 -> if (progress >= 0) t("Descargando %s… %d%%", release.version, (progress * 100).toInt())
+                         else t("Descargando %s…", release.version)
+                    2 -> t("Lista la versión %s", release.version)
+                    3 -> t("No se pudo descargar")
+                    else -> t("Hay una versión nueva: %s", release.version)
                 },
                 color = Soft, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
             )
             when (phase) {
-                1 -> TextButton(onClick = { job?.cancel() }) { Text("Cancelar", color = Muted) }
+                1 -> TextButton(onClick = { job?.cancel() }) { Text(t("Cancelar"), color = Muted) }
                 2 -> TextButton(onClick = { apk?.let { installApk(context, it) } }) {
-                    Text("Instalar", color = Accent)
+                    Text(t("Instalar"), color = Accent)
                 }
-                3 -> TextButton(onClick = { start() }) { Text("Reintentar", color = Accent) }
-                else -> TextButton(onClick = { start() }) { Text("Descargar", color = Accent) }
+                3 -> TextButton(onClick = { start() }) { Text(t("Reintentar"), color = Accent) }
+                else -> TextButton(onClick = { start() }) { Text(t("Descargar"), color = Accent) }
             }
-            if (phase != 1) TextButton(onClick = onLater) { Text("Luego", color = Muted) }
+            if (phase != 1) TextButton(onClick = onLater) { Text(t("Luego"), color = Muted) }
         }
         if (phase == 1) {
             val shown by animateFloatAsState(progress.coerceAtLeast(0f), tween(200), label = "download")

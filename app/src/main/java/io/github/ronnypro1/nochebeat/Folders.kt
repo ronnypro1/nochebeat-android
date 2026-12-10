@@ -51,10 +51,10 @@ fun FoldersScreen(
     if (opened != null) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { onOpen(null) }) { Text("‹ Carpetas") }
-                Text(opened.name, color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                TextButton(onClick = { onOpen(null) }) { Text(t("‹ Carpetas")) }
+                Text(label(opened.name), color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                TextButton(onClick = { state.play(opened.songs, 0) }) { Text("Reproducir") }
+                TextButton(onClick = { state.play(opened.songs, 0) }) { Text(t("Reproducir")) }
             }
             SongList(opened.songs, state, preferences)
         }
@@ -71,13 +71,13 @@ fun FoldersScreen(
                     contentAlignment = Alignment.Center,
                 ) { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(24.dp), tint = Accent) }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                    Text(folder.name, color = Soft, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(label(folder.name), color = Soft, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Text(folder.path.trimEnd('/').ifEmpty { "/" }, color = Muted, fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
-                    "${folder.songs.size} " + if (folder.songs.size == 1) "canción" else "canciones",
+                    if (folder.songs.size == 1) t("1 canción") else t("%d canciones", folder.songs.size),
                     color = Muted, fontSize = 12.sp,
                 )
             }

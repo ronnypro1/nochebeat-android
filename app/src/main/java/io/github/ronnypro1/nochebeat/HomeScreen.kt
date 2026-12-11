@@ -183,10 +183,20 @@ fun HomeScreen(preferences: Preferences) {
             if (song != null) preferences.saveLast(song.key, state.position())
         }
     }
+    // Si se borra la última canción del álbum o de la carpeta abierta, se vuelve a la
+    // cuadrícula en vez de quedarse en una pantalla vacía.
+    val albumOpen = openAlbum?.takeIf { id -> normal.any { it.albumId == id } }
+    val folderOpen = openFolder?.takeIf { f -> normal.any { it.folder == f } }
+    LaunchedEffect(albumOpen, songs) {
+        if (songs != null && openAlbum != null && albumOpen == null) openAlbum = null
+    }
+    LaunchedEffect(folderOpen, songs) {
+        if (songs != null && openFolder != null && folderOpen == null) openFolder = null
+    }
     // Lo que se ve en la pestaña actual, y lo que se reproduce al tocar una canción.
     val visible = when (section) {
-        ALBUMS -> if (openAlbum != null) normal.filter { it.albumId == openAlbum } else normal
-        FOLDERS -> if (openFolder != null) normal.filter { it.folder == openFolder } else normal
+        ALBUMS -> if (albumOpen != null) normal.filter { it.albumId == albumOpen } else normal
+        FOLDERS -> if (folderOpen != null) normal.filter { it.folder == folderOpen } else normal
         FAVORITES -> ordered.filter { it.key in preferences.favorites }
         AUDIOS -> ordered.filter { it.voice }
         LISTS -> {
@@ -246,9 +256,9 @@ fun HomeScreen(preferences: Preferences) {
                             visible.isEmpty() ->
                                 Message(t("No se encontró música en este dispositivo."))
                             target == ALBUMS ->
-                                AlbumsScreen(normal, state, preferences, openAlbum) { openAlbum = it }
+                                AlbumsScreen(normal, state, preferences, albumOpen) { openAlbum = it }
                             target == FOLDERS ->
-                                FoldersScreen(normal, state, preferences, openFolder) { openFolder = it }
+                                FoldersScreen(normal, state, preferences, folderOpen) { openFolder = it }
                             else -> SongList(visible, state, preferences, sortable = true)
                         }
                     }

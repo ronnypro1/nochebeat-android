@@ -90,6 +90,8 @@ private const val LISTS = 5
 private const val QUEUE = 6
 private const val EQUALIZER = 7
 private const val SETTINGS = 8
+private const val NOW = 9 // «Reproduciendo» (interfaz Reproductor primero)
+private const val HOME = 10 // «Inicio» (interfaz Inicio con secciones)
 
 @Composable
 fun HomeScreen(preferences: Preferences) {
@@ -144,7 +146,15 @@ fun HomeScreen(preferences: Preferences) {
             Animatable(0f).animateTo(1f, tween(700)) { useAccent(lerp(from, target, value)) }
         }
     }
-    var section by rememberSaveable { mutableStateOf(SONGS) }
+    var section by rememberSaveable {
+        mutableStateOf(
+            when (preferences.layout) {
+                LAYOUT_PLAYER -> NOW
+                LAYOUT_HOME -> HOME
+                else -> SONGS
+            },
+        )
+    }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
     var openAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
     var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -219,17 +229,45 @@ fun HomeScreen(preferences: Preferences) {
             .safeDrawingPadding(),
     ) {
         val wide = maxWidth >= 700.dp // tablet o teléfono girado
+        // En pantallas anchas «Reproductor primero» ya está: es el panel de la derecha.
+        val layout = if (wide && preferences.layout == LAYOUT_PLAYER) LAYOUT_CURRENT else preferences.layout
+        LaunchedEffect(layout) {
+            if (layout != LAYOUT_PLAYER && section == NOW) section = SONGS
+            if (layout != LAYOUT_HOME && section == HOME) section = SONGS
+        }
         val library: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier.padding(horizontal = 16.dp)) {
-                Header()
+                if (layout == LAYOUT_CLASSIC) {
+                    ClassicHeader(
+                        onQueue = { section = QUEUE },
+                        onEqualizer = { section = EQUALIZER },
+                        onSettings = { section = SETTINGS },
+                    )
+                } else Header()
                 update?.takeIf { it.version != preferences.dismissedUpdate }?.let { release ->
                     UpdateBanner(release) { preferences.dismissUpdate(release.version) }
                 }
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                ) {
-                    Sections.forEachIndexed { index, name ->
-                        Pill(t(name), section == index) { section = index }
+                if (layout == LAYOUT_CLASSIC) {
+                    ClassicTabs(
+                        Sections.take(LISTS + 1).map { t(it) },
+                        if (section <= LISTS) section else -1,
+                    ) { section = it }
+                    if (section == SONGS) {
+                        ClassicShortcuts(
+                            onFavorites = { section = FAVORITES },
+                            onLists = { section = LISTS },
+                            onRecent = { preferences.changeSort(2) },
+                        )
+                    }
+                } else {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                    ) {
+                        if (layout == LAYOUT_PLAYER) Pill(t("Reproduciendo"), section == NOW) { section = NOW }
+                        if (layout == LAYOUT_HOME) Pill(t("Inicio"), section == HOME) { section = HOME }
+                        Sections.forEachIndexed { index, name ->
+                            Pill(t(name), section == index) { section = index }
+                        }
                     }
                 }
                 AnimatedContent(
@@ -255,11 +293,18 @@ fun HomeScreen(preferences: Preferences) {
                                 Message(t("No hay audios de chat, grabaciones ni sonidos de TikTok."))
                             visible.isEmpty() ->
                                 Message(t("No se encontró música en este dispositivo."))
+                            target == HOME ->
+                                HomeSections(normal, state, preferences) { name ->
+                                    openList = name
+                                    section = LISTS
+                                }
+                            target == NOW ->
+                                NowScreen(state, normal, current, preferences, bars)
                             target == ALBUMS ->
                                 AlbumsScreen(normal, state, preferences, albumOpen) { openAlbum = it }
                             target == FOLDERS ->
                                 FoldersScreen(normal, state, preferences, folderOpen) { openFolder = it }
-                            else -> SongList(visible, state, preferences, sortable = true)
+                            else -> SongList(visible, state, preferences, sortable = true, shuffleRow = layout == LAYOUT_CLASSIC)
                         }
                     }
                 }
@@ -276,7 +321,10 @@ fun HomeScreen(preferences: Preferences) {
         } else {
             Column(Modifier.fillMaxSize()) {
                 library(Modifier.weight(1f).fillMaxWidth())
-                PlayerBar(state, visible, current, preferences, bars, sheet)
+                // En «Reproductor primero» la pantalla Reproduciendo ya es el reproductor.
+                if (!(layout == LAYOUT_PLAYER && section == NOW)) {
+                    PlayerBar(state, visible, current, preferences, bars, sheet)
+                }
             }
         }
     }

@@ -52,6 +52,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
 - Color que cambia según la carátula de la canción, 14 colores neón fijos, el tema Negro (blanco y negro) o cualquier color con «Otro color…»
 - Fondo morado, negro puro (para pantallas AMOLED) o claro
+- Cuatro interfaces a elegir en Ajustes: Actual, Clásica (buscador, atajos y pestañas de texto), Reproductor primero e Inicio con secciones
 - Pantalla grande del reproductor: toca o desliza hacia arriba la barra de abajo
 - Ecualizador de graves, medios y agudos, con ajustes rápidos
 - Visualizador que se mueve con el sonido, hecho en Rust sin pedir permiso de micrófono, con barras finas, bloques o anillo alrededor de la carátula, y 4 colores (el tuyo, degradado, arcoíris o por altura), a elegir en Ajustes

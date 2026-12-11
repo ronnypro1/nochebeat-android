@@ -220,6 +220,9 @@ fun SettingsScreen(preferences: Preferences) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // Título bilingüe a propósito: se entiende aunque la app esté en otro idioma.
         ChipRow(t("Idioma / Language"), LanguageNames, preferences.language, preferences::changeLanguage)
+        ChipRow(t("Interfaz"), Layouts, preferences.layout, preferences::changeLayout)
+        Text(t("En la tablet, «Reproductor primero» usa el panel lateral de siempre."), color = Muted,
+            fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
         Text(t("Color fijo"), color = Soft, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 4.dp))
         Text(t("Se usa cuando «Color según la carátula» está apagado."), color = Muted,

@@ -59,6 +59,7 @@ fun SongList(
     state: PlayerState,
     preferences: Preferences,
     sortable: Boolean = false,
+    shuffleRow: Boolean = false,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     val delete = rememberSongDeleter(state, preferences)
@@ -85,6 +86,22 @@ fun SongList(
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                     )
                 }
+            }
+        }
+        if (shuffleRow && songs.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { state.play(songs.shuffled(), 0) }
+                    .padding(top = 10.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(Accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_shuffle), null, Modifier.size(20.dp), tint = OnAccent)
+                }
+                Text(t("Reproducción aleatoria"), color = Soft, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp))
             }
         }
         val found = remember(songs, search) {

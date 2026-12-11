@@ -94,6 +94,10 @@ class Preferences(context: Context) {
     )
         private set
 
+    /** Interfaz: 0 actual, 1 clásica, 2 reproductor primero, 3 inicio con secciones. */
+    var layout by mutableIntStateOf(saved.getInt("layout", 0))
+        private set
+
     // Los favoritos también se marcan desde el widget: la app los relee al cambiar.
     private val onSaved = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "favorites") favorites = saved.getStringSet("favorites", null)?.toSet() ?: emptySet()
@@ -194,6 +198,11 @@ class Preferences(context: Context) {
         saved.edit().putInt("accent", color.toArgb()).apply()
         useBlackTheme(color == Color.Black)
         changeCoverTheme(false)
+    }
+
+    fun changeLayout(value: Int) {
+        layout = value
+        saved.edit().putInt("layout", value).apply()
     }
 
     fun changeBackground(mode: Int) {

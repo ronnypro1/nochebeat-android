@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -129,7 +134,7 @@ object RadioDirectory {
 
 private const val FAVORITES = 0
 private const val POPULAR = 1
-private const val MY_COUNTRY = 2
+private const val COUNTRY = 2
 
 /** Pestaña Radio: buscar emisoras por internet, guardarlas y escucharlas en vivo. */
 @Composable
@@ -139,17 +144,19 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
     var found by remember { mutableStateOf<List<Station>?>(null) }
     var offline by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    val country = remember { Locale.getDefault().country }
+    // El país elegido; si aún no eligió, el del idioma del teléfono.
+    val country = preferences.radioCountry.ifEmpty { Locale.getDefault().country }
+    var picking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank() || mode != FAVORITES
 
-    LaunchedEffect(mode, query, attempt) {
+    LaunchedEffect(mode, query, attempt, country) {
         if (!searching) return@LaunchedEffect
         found = null
         offline = false
         if (query.isNotBlank()) delay(500) // espera a que termine de escribir
         val list = withContext(Dispatchers.IO) {
-            RadioDirectory.find(query.trim(), if (mode == MY_COUNTRY) country else null)
+            RadioDirectory.find(query.trim(), if (mode == COUNTRY) country else null)
         }
         if (list == null) offline = true else found = list
     }
@@ -159,7 +166,10 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             Pill(t("Favoritas"), mode == FAVORITES) { mode = FAVORITES }
             Pill(t("Populares"), mode == POPULAR) { mode = POPULAR }
-            if (country.isNotEmpty()) Pill(t("Mi país"), mode == MY_COUNTRY) { mode = MY_COUNTRY }
+            Pill(countryName(country) + " ▾", mode == COUNTRY) {
+                // Si ya está elegido el país, tocar de nuevo deja cambiarlo.
+                if (mode == COUNTRY || country.isEmpty()) picking = true else mode = COUNTRY
+            }
         }
         if (state.radio && state.failed) {
             Text(t("No se pudo reproducir esta emisora. Prueba otra."), color = Color(0xFFFF5C6C), fontSize = 13.sp,
@@ -193,6 +203,57 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
                             scope.launch(Dispatchers.IO) { RadioDirectory.registerClick(station.id) }
                         },
                         onFavorite = { preferences.toggleStation(station) },
+                    )
+                }
+            }
+        }
+    }    if (picking) {
+        CountryPicker(
+            selected = country,
+            onPick = { code ->
+                preferences.changeRadioCountry(code)
+                mode = COUNTRY
+                picking = false
+            },
+            onClose = { picking = false },
+        )
+    }
+}
+
+/** Nombre del país en el idioma de la app. */
+private fun countryName(code: String): String {
+    if (code.isEmpty()) return t("País")
+    val language = Locale.forLanguageTag(if (I18n.english) "en" else "es")
+    return Locale.Builder().setRegion(code).build().getDisplayCountry(language).ifEmpty { code }
+}
+
+/** Hoja para elegir el país de las emisoras, con buscador. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CountryPicker(selected: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+    var filter by remember { mutableStateOf("") }
+    val all = remember {
+        Locale.getISOCountries().map { it to countryName(it) }.filter { it.second != it.first }
+            .sortedBy { it.second.lowercase() }
+    }
+    val shown = all.filter { it.second.contains(filter.trim(), ignoreCase = true) }
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        containerColor = lerp(Base, Accent, 0.08f),
+        contentColor = Soft,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(Modifier.fillMaxHeight(0.8f).padding(horizontal = 16.dp)) {
+            Text(t("Elegir país"), color = Soft, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                modifier = Modifier.padding(bottom = 8.dp))
+            SearchField(filter, { filter = it }, t("Buscar país"))
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
+                items(shown, key = { it.first }) { (code, name) ->
+                    Text(
+                        name,
+                        color = if (code == selected) Accent else Soft,
+                        fontWeight = if (code == selected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(code) }.padding(vertical = 14.dp),
                     )
                 }
             }

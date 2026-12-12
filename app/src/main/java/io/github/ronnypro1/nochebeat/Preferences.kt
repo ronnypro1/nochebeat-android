@@ -121,6 +121,15 @@ class Preferences(context: Context) {
         List(array.length()) { Station.fromJson(array.getJSONObject(it)) }
     }.getOrDefault(emptyList())
 
+    /** País elegido para las emisoras (código de dos letras); vacío = el del teléfono. */
+    var radioCountry by mutableStateOf(saved.getString("radio_country", "") ?: "")
+        private set
+
+    fun changeRadioCountry(code: String) {
+        radioCountry = code
+        saved.edit().putString("radio_country", code).apply()
+    }
+
     fun toggleStation(station: Station) {
         radioFavorites = if (radioFavorites.any { it.id == station.id }) {
             radioFavorites.filter { it.id != station.id }

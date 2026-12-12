@@ -109,7 +109,7 @@ class PlayerState {
             .setMediaId("radio:" + station.id)
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(station.url)).build())
             .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(t("En vivo")).setArtist(station.name).build(),
+                MediaMetadata.Builder().setTitle(t("Radio")).setArtist(station.name).build(),
             )
             .build()
         player.setMediaItem(item)

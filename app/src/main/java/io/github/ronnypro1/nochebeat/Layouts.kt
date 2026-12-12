@@ -20,8 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +56,7 @@ const val LAYOUT_HOME = 3
 // ---------- Clásica ----------
 
 /** Título y un menú ⋮ con lo que no cabe en las pestañas. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClassicHeader(onQueue: () -> Unit, onEqualizer: () -> Unit, onSettings: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
@@ -68,14 +71,22 @@ fun ClassicHeader(onQueue: () -> Unit, onEqualizer: () -> Unit, onSettings: () -
             ),
             modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
-        Box {
-            IconButton(onClick = { menu = true }) {
-                Icon(painterResource(R.drawable.ic_more), t("Más"), tint = Soft)
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(t("Cola")) }, onClick = { menu = false; onQueue() })
-                DropdownMenuItem(text = { Text(t("Ecualizador")) }, onClick = { menu = false; onEqualizer() })
-                DropdownMenuItem(text = { Text(t("Ajustes")) }, onClick = { menu = false; onSettings() })
+        IconButton(onClick = { menu = true }) {
+            Icon(painterResource(R.drawable.ic_more), t("Más"), tint = Soft)
+        }
+    }
+    if (menu) {
+        ModalBottomSheet(
+            onDismissRequest = { menu = false },
+            containerColor = lerp(Base, Accent, 0.08f),
+            contentColor = Soft,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(Modifier.padding(bottom = 16.dp)) {
+                SheetAction(R.drawable.ic_queue, t("Cola")) { menu = false; onQueue() }
+                SheetAction(R.drawable.ic_equalizer, t("Ecualizador")) { menu = false; onEqualizer() }
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Soft.copy(alpha = 0.12f))
+                SheetAction(R.drawable.ic_settings, t("Ajustes")) { menu = false; onSettings() }
             }
         }
     }

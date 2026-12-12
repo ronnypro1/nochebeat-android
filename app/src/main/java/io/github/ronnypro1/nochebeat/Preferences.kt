@@ -16,6 +16,7 @@ data class Playlist(val name: String, val keys: List<String>)
 
 /** Favoritos, listas y opciones, guardados en el dispositivo. */
 class Preferences(context: Context) {
+    private val appContext = context.applicationContext
     private val saved = context.getSharedPreferences("nochebeat", Context.MODE_PRIVATE)
 
     var favorites by mutableStateOf(saved.getStringSet("favorites", null)?.toSet() ?: emptySet())
@@ -165,6 +166,7 @@ class Preferences(context: Context) {
     fun changeCheckUpdates(on: Boolean) {
         checkUpdates = on
         saved.edit().putBoolean("check_updates", on).apply()
+        UpdateWorker.schedule(appContext, on)
     }
 
     fun dismissUpdate(version: String) {

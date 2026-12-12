@@ -274,7 +274,7 @@ private fun SongSheet(
 private val Danger = Color(0xFFFF5C6C)
 
 @Composable
-private fun SheetAction(icon: Int, text: String, color: Color = Soft, onClick: () -> Unit) {
+fun SheetAction(icon: Int, text: String, color: Color = Soft, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

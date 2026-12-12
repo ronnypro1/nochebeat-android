@@ -388,7 +388,7 @@ private fun Message(text: String, button: String? = null, onClick: () -> Unit = 
 
 /** Aviso de versión nueva: abre la descarga en el navegador; Android pide confirmar la instalación. */
 @Composable
-private fun UpdateBanner(release: Release, onLater: () -> Unit) {
+fun UpdateBanner(release: Release, onLater: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // 0 = aviso, 1 = descargando, 2 = listo para instalar, 3 = falló

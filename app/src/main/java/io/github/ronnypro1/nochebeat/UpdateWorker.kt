@@ -61,17 +61,17 @@ class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context,
         private const val NOTIFICATION_ID = 4107
         private const val WORK = "update-check"
 
-        /** Activa o desactiva la revisión periódica (cada 12 horas, solo con internet). */
+        /** Activa o desactiva la revisión periódica (cada 6 horas, solo con internet). */
         fun schedule(context: Context, on: Boolean) {
             val work = WorkManager.getInstance(context)
             if (!on) {
                 work.cancelUniqueWork(WORK)
                 return
             }
-            val request = PeriodicWorkRequestBuilder<UpdateWorker>(12, TimeUnit.HOURS)
+            val request = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+            work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

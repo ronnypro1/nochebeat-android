@@ -184,7 +184,7 @@ fun HomeScreen(preferences: Preferences) {
         if (songs != null && state.attached && !restored) {
             val station = preferences.lastStation
             if (preferences.lastWasRadio && station != null) {
-                state.restoreStation(station)
+                state.restoreStation(station, station.logos(preferences.radioGoogleLogos))
             } else {
                 val index = normal.indexOfFirst { it.key == preferences.lastKey }
                 if (index >= 0) state.restore(normal, index, preferences.lastPosition)

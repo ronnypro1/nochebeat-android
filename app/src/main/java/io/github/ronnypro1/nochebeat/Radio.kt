@@ -60,11 +60,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Collections
 import java.util.Locale
 
 /** Una emisora de radio por internet. */
@@ -75,15 +77,34 @@ data class Station(
     val country: String,
     val tags: String,
     val icon: String = "",
+    val site: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("url", url).put("country", country).put("tags", tags)
-        .put("icon", icon)
+        .put("icon", icon).put("site", site)
+
+    /**
+     * Direcciones donde probar el logo, una por línea y por orden: la del directorio y, si se
+     * permite, el ícono del sitio web de la emisora que da Google.
+     */
+    fun logos(allowGoogle: Boolean): String {
+        val list = mutableListOf<String>()
+        if (icon.isNotEmpty()) list += icon
+        if (allowGoogle) {
+            val host = runCatching { URL(if (site.startsWith("http")) site else "http://$site").host }.getOrNull()
+            if (host != null && host.contains('.')) {
+                list += "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON" +
+                    "&fallback_opts=TYPE,SIZE,URL&size=128&url=" + URLEncoder.encode("http://$host", "UTF-8")
+            }
+        }
+        return list.joinToString("\n")
+    }
 
     companion object {
         fun fromJson(json: JSONObject) = Station(
             json.getString("id"), json.getString("name"), json.getString("url"),
             json.optString("country"), json.optString("tags"), json.optString("icon"),
+            json.optString("site"),
         )
     }
 }
@@ -146,6 +167,7 @@ object RadioDirectory {
                             item.optString("country"),
                             item.optString("tags").split(',').filter { it.isNotBlank() }.take(2).joinToString(", "),
                             item.optString("favicon").takeIf { it.startsWith("http") } ?: "",
+                            item.optString("homepage"),
                         ),
                     )
                 }
@@ -160,16 +182,29 @@ object RadioDirectory {
 }
 
 private val iconCache = LruCache<String, ImageBitmap>(100)
+private val failedLogos: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
-/** Descarga una imagen pequeña de internet (el logo de una emisora); null si no se pudo. */
-private fun loadIcon(url: String): ImageBitmap? {
-    return try {
-        val connection = URL(url).openConnection() as HttpURLConnection
+/** Baja un archivo pequeño siguiendo redirecciones (también de http a https); null si falla. */
+private fun fetchBytes(start: String): ByteArray? {
+    var address = start
+    for (attempt in 0 until 5) {
+        val connection = try {
+            URL(address).openConnection() as HttpURLConnection
+        } catch (_: Exception) {
+            return null
+        }
         try {
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 5000
             connection.readTimeout = 5000
-            connection.setRequestProperty("User-Agent", "NocheBeat/Android")
-            if (connection.responseCode != 200) return null
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) NocheBeat")
+            val code = connection.responseCode
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                val next = connection.getHeaderField("Location") ?: return null
+                address = URL(URL(address), next).toString()
+                continue
+            }
+            if (code != 200) return null
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             connection.inputStream.use { input ->
@@ -179,24 +214,49 @@ private fun loadIcon(url: String): ImageBitmap? {
                     out.write(buffer, 0, n)
                 }
             }
-            val bytes = out.toByteArray()
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            var sample = 1
-            while (bounds.outWidth / sample > 256) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+            return out.toByteArray()
+        } catch (_: Exception) {
+            return null
         } finally {
             connection.disconnect()
         }
-    } catch (_: Exception) {
-        null
     }
+    return null
 }
 
-/** El logo de una emisora, o null mientras baja o si no tiene. Se guarda en memoria. */
+private fun decodeLogo(bytes: ByteArray): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / sample > 256) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+}
+
+/** El logo de una dirección: primero del teléfono si ya se bajó antes, si no de internet. */
+private fun loadLogo(directory: File, url: String): ImageBitmap? {
+    val file = File(directory, "logo_" + Integer.toHexString(url.hashCode()))
+    if (file.exists()) {
+        val saved = runCatching { decodeLogo(file.readBytes()) }.getOrNull()
+        if (saved != null) return saved
+        file.delete()
+    }
+    val bytes = fetchBytes(url) ?: return null
+    val image = decodeLogo(bytes) ?: return null
+    runCatching {
+        directory.mkdirs()
+        file.writeBytes(bytes)
+    }
+    return image
+}
+
+/**
+ * El logo de una emisora, o null mientras baja o si no hay. [url] puede traer varias
+ * direcciones, una por línea: se prueba cada una hasta que alguna sirva.
+ */
 @Composable
 fun rememberRemoteImage(url: String?): ImageBitmap? {
+    val context = LocalContext.current
     val image by produceState<ImageBitmap?>(url?.let { iconCache.get(it) }, url) {
         if (url.isNullOrBlank()) {
             value = null
@@ -208,7 +268,14 @@ fun rememberRemoteImage(url: String?): ImageBitmap? {
             return@produceState
         }
         value = null
-        val loaded = withContext(Dispatchers.IO) { loadIcon(url) }
+        val loaded = withContext(Dispatchers.IO) {
+            val directory = File(context.cacheDir, "logos")
+            url.split('\n').filter { it.isNotBlank() && it !in failedLogos }.firstNotNullOfOrNull { candidate ->
+                val result = loadLogo(directory, candidate)
+                if (result == null) failedLogos.add(candidate)
+                result
+            }
+        }
         if (loaded != null) iconCache.put(url, loaded)
         value = loaded
     }
@@ -253,7 +320,7 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank() || mode != FAVORITES
     val start: (Station) -> Unit = { station ->
-        state.playStation(station)
+        state.playStation(station, station.logos(preferences.radioGoogleLogos))
         preferences.saveLastStation(station)
         scope.launch(Dispatchers.IO) { RadioDirectory.registerClick(station.id) }
     }
@@ -320,6 +387,7 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
                         val index = list.indexOf(station)
                         StationRow(
                             station,
+                            logos = station.logos(preferences.radioGoogleLogos),
                             playing = state.mediaId == "radio:" + station.id,
                             favorite = preferences.radioFavorites.any { it.id == station.id },
                             arranging = arranging && canArrange,
@@ -410,6 +478,7 @@ private fun CountryPicker(selected: String, onPick: (String) -> Unit, onClose: (
 @Composable
 private fun StationRow(
     station: Station,
+    logos: String,
     playing: Boolean,
     favorite: Boolean,
     arranging: Boolean,
@@ -424,7 +493,7 @@ private fun StationRow(
         modifier.fillMaxWidth().clickable(enabled = !arranging, onClick = onPlay).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val logo = rememberRemoteImage(station.icon.ifEmpty { null })
+        val logo = rememberRemoteImage(logos.ifEmpty { null })
         Box(Modifier.padding(end = 12.dp).size(44.dp).clip(RoundedCornerShape(10.dp))) {
             if (logo != null) {
                 Image(logo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

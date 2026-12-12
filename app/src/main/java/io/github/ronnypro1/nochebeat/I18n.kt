@@ -114,6 +114,8 @@ private val English = mapOf(
     "Estás con datos móviles" to "You are on mobile data",
     "La radio gasta datos: unos 30 a 60 MB por hora. Puedes apagar este aviso en Ajustes." to "Radio uses data: about 30 to 60 MB per hour. You can turn this warning off in Settings.",
     "Escuchar igual" to "Listen anyway",
+    "Buscar logos de radio en Google" to "Look up radio logos on Google",
+    "Para las emisoras sin logo. Envía la dirección del sitio web de la emisora a Google." to "For stations without a logo. Sends the station's website address to Google.",
     "Avisar al usar la radio con datos móviles" to "Warn when using radio on mobile data",
     "Elegir país" to "Choose country",
     "Buscar país" to "Search country",

@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Avisos de versión nueva, letras y radio por internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Saber si hay Wi-Fi o datos móviles, para avisar antes de escuchar la radio. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Instalar la actualización descargada dentro de la app. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Mostrar los controles en la notificación (Android 13 o posterior). -->

@@ -178,7 +178,7 @@ fun FullPlayer(
             ) {
                 if (preferences.showVisualizer && preferences.visualShape == RING) {
                     RingCover(state.currentId, side, bars, preferences.visualColor)
-                } else AnimatedCover(state.currentId, side)
+                } else AnimatedCover(state.currentId, side, url = state.artwork)
             }
         }
         }

@@ -38,6 +38,9 @@ class PlayerState {
         private set
     val hasMedia: Boolean get() = mediaId.isNotEmpty()
     val radio: Boolean get() = mediaId.startsWith("radio:")
+    /** Logo de la emisora que suena (vacío si no es radio o no tiene). */
+    var artwork by mutableStateOf("")
+        private set
     var buffering by mutableStateOf(false)
         private set
     var failed by mutableStateOf(false)
@@ -84,6 +87,7 @@ class PlayerState {
         val meta = if (radio) from.mediaMetadata else item?.mediaMetadata
         title = meta?.title?.toString() ?: ""
         artist = meta?.artist?.toString() ?: ""
+        artwork = if (radio) from.mediaMetadata.artworkUri?.toString() ?: "" else ""
         buffering = from.playWhenReady && from.playbackState == Player.STATE_BUFFERING
         failed = from.playerError != null
         playing = from.playWhenReady && from.playbackState != Player.STATE_ENDED
@@ -105,16 +109,26 @@ class PlayerState {
     /** Pone una emisora en vivo; reemplaza la cola. */
     fun playStation(station: Station) {
         val player = player ?: return
-        val item = MediaItem.Builder()
-            .setMediaId("radio:" + station.id)
-            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(station.url)).build())
-            .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(t("Radio")).setArtist(station.name).build(),
-            )
-            .build()
-        player.setMediaItem(item)
+        player.setMediaItem(stationItem(station))
         player.prepare()
         player.play()
+    }
+
+    /** Deja lista la última emisora, en pausa y sin conectarse todavía (no gasta datos). */
+    fun restoreStation(station: Station) {
+        val player = player ?: return
+        if (player.mediaItemCount > 0) return
+        player.setMediaItem(stationItem(station))
+    }
+
+    private fun stationItem(station: Station): MediaItem {
+        val metadata = MediaMetadata.Builder().setTitle(t("Radio")).setArtist(station.name)
+        if (station.icon.isNotEmpty()) metadata.setArtworkUri(Uri.parse(station.icon))
+        return MediaItem.Builder()
+            .setMediaId("radio:" + station.id)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(station.url)).build())
+            .setMediaMetadata(metadata.build())
+            .build()
     }
 
     /** Deja lista la última canción, en pausa y en el segundo donde se quedó. */

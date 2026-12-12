@@ -134,9 +134,40 @@ class Preferences(context: Context) {
         radioFavorites = if (radioFavorites.any { it.id == station.id }) {
             radioFavorites.filter { it.id != station.id }
         } else radioFavorites + station
+        saveStations()
+    }
+
+    /** Sube (-1) o baja (+1) una emisora favorita en la lista. */
+    fun moveStation(id: String, delta: Int) {
+        val from = radioFavorites.indexOfFirst { it.id == id }
+        val to = from + delta
+        if (from < 0 || to !in radioFavorites.indices) return
+        radioFavorites = radioFavorites.toMutableList().apply { add(to, removeAt(from)) }
+        saveStations()
+    }
+
+    private fun saveStations() {
         saved.edit()
             .putString("radio_favorites", JSONArray(radioFavorites.map { it.toJson() }).toString())
             .apply()
+    }
+
+    /** Avisar antes de escuchar la radio con datos móviles. */
+    var radioDataWarning by mutableStateOf(saved.getBoolean("radio_data_warning", true))
+        private set
+
+    fun changeRadioDataWarning(on: Boolean) {
+        radioDataWarning = on
+        saved.edit().putBoolean("radio_data_warning", on).apply()
+    }
+
+    /** La última emisora que se escuchó, para dejarla lista al abrir la app. */
+    val lastWasRadio: Boolean get() = saved.getBoolean("last_is_radio", false)
+    val lastStation: Station?
+        get() = runCatching { Station.fromJson(JSONObject(saved.getString("last_radio", "") ?: "")) }.getOrNull()
+
+    fun saveLastStation(station: Station) {
+        saved.edit().putString("last_radio", station.toJson().toString()).putBoolean("last_is_radio", true).apply()
     }
 
     fun toggleFavorite(key: String) {
@@ -213,7 +244,8 @@ class Preferences(context: Context) {
     }
 
     fun saveLast(key: String, position: Long) {
-        saved.edit().putString("last_key", key).putLong("last_pos", position).apply()
+        saved.edit().putString("last_key", key).putLong("last_pos", position)
+            .putBoolean("last_is_radio", false).apply()
     }
 
     fun changeCoverTheme(on: Boolean) {

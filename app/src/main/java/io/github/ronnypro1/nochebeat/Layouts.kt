@@ -115,42 +115,41 @@ fun ClassicHeader(
     }
 }
 
-/** Un cuadro del inicio de la interfaz Clásica. */
-class ClassicTile(val name: String, val icon: Int, val onClick: () -> Unit)
+/** Un cuadro de la interfaz Clásica; el elegido se pinta fuerte. */
+class ClassicTile(val name: String, val icon: Int, val selected: Boolean, val onClick: () -> Unit)
 
-/** Inicio de la interfaz Clásica: todo lo que hay en la app, en cuadros de tres en tres. */
+/** Fila de cuadros de la interfaz Clásica: siempre visible, se desliza hacia los lados. */
 @Composable
-fun ClassicGrid(tiles: List<ClassicTile>) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
-        tiles.chunked(3).forEachIndexed { row, line ->
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                line.forEachIndexed { column, tile ->
-                    // El color baja poco a poco, de arriba a la izquierda hacia abajo a la derecha.
-                    val strength = (0.95f - 0.055f * (row * 3 + column)).coerceAtLeast(0.5f)
-                    Tile(tile.name, tile.icon, strength, Modifier.weight(1f), tile.onClick)
-                }
-                repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+fun ClassicTiles(tiles: List<ClassicTile>) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        tiles.forEach { Tile(it) }
     }
 }
 
 @Composable
-private fun Tile(name: String, icon: Int, strength: Float, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(tile: ClassicTile) {
+    val strength = if (tile.selected) 0.95f else 0.22f
     Column(
-        modifier
-            .height(96.dp)
+        Modifier
+            .width(96.dp)
+            .height(74.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(listOf(Accent.copy(alpha = strength), Accent.copy(alpha = strength * 0.5f))))
-            .clickable(onClick = onClick)
-            .padding(12.dp),
+            .background(Brush.linearGradient(listOf(Accent.copy(alpha = strength), Accent.copy(alpha = strength * 0.55f))))
+            .clickable(onClick = tile.onClick)
+            .padding(10.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = OnAccent)
-        Text(name, color = OnAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+        Icon(painterResource(tile.icon), null, Modifier.size(22.dp), tint = if (tile.selected) OnAccent else Soft)
+        Text(
+            tile.name,
+            color = if (tile.selected) OnAccent else Soft,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            maxLines = 1,
+        )
     }
 }
 

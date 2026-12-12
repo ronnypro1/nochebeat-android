@@ -87,7 +87,9 @@ class PlayerState {
         val meta = if (radio) from.mediaMetadata else item?.mediaMetadata
         title = meta?.title?.toString() ?: ""
         artist = meta?.artist?.toString() ?: ""
-        artwork = if (radio) from.mediaMetadata.artworkUri?.toString() ?: "" else ""
+        artwork = if (radio) {
+            from.mediaMetadata.extras?.getString("logos") ?: from.mediaMetadata.artworkUri?.toString() ?: ""
+        } else ""
         buffering = from.playWhenReady && from.playbackState == Player.STATE_BUFFERING
         failed = from.playerError != null
         playing = from.playWhenReady && from.playbackState != Player.STATE_ENDED
@@ -107,23 +109,25 @@ class PlayerState {
     }
 
     /** Pone una emisora en vivo; reemplaza la cola. */
-    fun playStation(station: Station) {
+    fun playStation(station: Station, logos: String) {
         val player = player ?: return
-        player.setMediaItem(stationItem(station))
+        player.setMediaItem(stationItem(station, logos))
         player.prepare()
         player.play()
     }
 
     /** Deja lista la última emisora, en pausa y sin conectarse todavía (no gasta datos). */
-    fun restoreStation(station: Station) {
+    fun restoreStation(station: Station, logos: String) {
         val player = player ?: return
         if (player.mediaItemCount > 0) return
-        player.setMediaItem(stationItem(station))
+        player.setMediaItem(stationItem(station, logos))
     }
 
-    private fun stationItem(station: Station): MediaItem {
+    private fun stationItem(station: Station, logos: String): MediaItem {
         val metadata = MediaMetadata.Builder().setTitle(t("Radio")).setArtist(station.name)
-        if (station.icon.isNotEmpty()) metadata.setArtworkUri(Uri.parse(station.icon))
+val first = logos.lineSequence().firstOrNull { it.isNotBlank() }
+        if (first != null) metadata.setArtworkUri(Uri.parse(first)) // para la notificación
+        metadata.setExtras(android.os.Bundle().apply { putString("logos", logos) }) // para la app
         return MediaItem.Builder()
             .setMediaId("radio:" + station.id)
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(station.url)).build())

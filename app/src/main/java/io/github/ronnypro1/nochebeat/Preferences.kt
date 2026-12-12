@@ -161,6 +161,15 @@ class Preferences(context: Context) {
         saved.edit().putBoolean("radio_data_warning", on).apply()
     }
 
+    /** Buscar en Google el ícono del sitio de las emisoras que no traen logo. */
+    var radioGoogleLogos by mutableStateOf(saved.getBoolean("radio_google_logos", true))
+        private set
+
+    fun changeRadioGoogleLogos(on: Boolean) {
+        radioGoogleLogos = on
+        saved.edit().putBoolean("radio_google_logos", on).apply()
+    }
+
     /** La última emisora que se escuchó, para dejarla lista al abrir la app. */
     val lastWasRadio: Boolean get() = saved.getBoolean("last_is_radio", false)
     val lastStation: Station?

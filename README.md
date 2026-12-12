@@ -48,6 +48,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Cola de reproducción: saltar, subir, bajar o quitar canciones, y "Reproducir a continuación"
 - Ordenar por título, artista o más recientes
 - Temporizador para dormir (15, 30 o 60 minutos), también con la app cerrada
+- Radio por internet (emisoras de radio-browser.info): buscar, favoritas y título de la canción en vivo
 - Aviso de versiones nuevas, también con la app cerrada (revisa cada 12 horas; se puede apagar en Ajustes)
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
 - Color que cambia según la carátula de la canción, 14 colores neón fijos, el tema Negro (blanco y negro) o cualquier color con «Otro color…»

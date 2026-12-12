@@ -96,6 +96,22 @@ private val English = mapOf(
     "No hay audios de chat, grabaciones ni sonidos de TikTok." to "There are no chat audios, recordings or TikTok sounds.",
     "No se encontró música en este dispositivo." to "No music was found on this device.",
 
+    // Radio
+    "Radio" to "Radio",
+    "Buscar emisora" to "Search stations",
+    "Favoritas" to "Favorites",
+    "Populares" to "Popular",
+    "Mi país" to "My country",
+    "Buscando emisoras…" to "Searching stations…",
+    "No se encontraron emisoras." to "No stations found.",
+    "Aún no tienes emisoras favoritas. Busca una y toca el corazón." to "You have no favorite stations yet. Search for one and tap the heart.",
+    "No se pudo conectar. Revisa tu internet." to "Could not connect. Check your internet.",
+    "Conectando…" to "Connecting…",
+    "No se pudo reproducir esta emisora. Prueba otra." to "This station could not be played. Try another.",
+    "En vivo" to "Live",
+    "Quitar de favoritas" to "Remove from favorites",
+    "Añadir a favoritas" to "Add to favorites",
+
     // Aviso de versión nueva
     "Descargando %s…" to "Downloading %s…",
     "Descargando %s… %d%%" to "Downloading %s… %d%%",

@@ -298,6 +298,35 @@ private val Genres = listOf(
     "country" to "Country", "oldies" to "Oldies", "christian" to "Cristiana",
 )
 
+/** Listas de emisoras ya pedidas, guardadas en el teléfono (se pueden borrar sin problema). */
+private object RadioCache {
+    private const val FRESH_MS = 6 * 60 * 60 * 1000L // seis horas
+
+    private fun file(context: Context, key: String) =
+        File(File(context.cacheDir, "radio"), "list_" + Integer.toHexString(key.hashCode()))
+
+    /** La lista guardada y si todavía es reciente; null si no hay. */
+    fun read(context: Context, key: String): Pair<List<Station>, Boolean>? = runCatching {
+        val json = JSONObject(file(context, key).readText())
+        val array = json.getJSONArray("stations")
+        val list = List(array.length()) { Station.fromJson(array.getJSONObject(it)) }
+        list to (System.currentTimeMillis() - json.getLong("time") < FRESH_MS)
+    }.getOrNull()
+
+    fun write(context: Context, key: String, list: List<Station>) {
+        runCatching {
+            val file = file(context, key)
+            file.parentFile?.mkdirs()
+            file.writeText(
+                JSONObject()
+                    .put("time", System.currentTimeMillis())
+                    .put("stations", JSONArray(list.map { it.toJson() }))
+                    .toString(),
+            )
+        }
+    }
+}
+
 private const val FAVORITES = 0
 private const val POPULAR = 1
 private const val COUNTRY = 2
@@ -327,13 +356,22 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
 
     LaunchedEffect(mode, query, attempt, country, genre) {
         if (!searching) return@LaunchedEffect
-        found = null
         offline = false
+        val place = if (mode == COUNTRY) country else null
+        // Las listas sin texto escrito se guardan en el teléfono: salen al instante y,
+        // mientras sean recientes, no se vuelven a pedir a internet.
+        val key = if (query.isBlank()) "$place|$genre" else null
+        val cached = key?.let { withContext(Dispatchers.IO) { RadioCache.read(context, it) } }
+        found = cached?.first
+        if (cached != null && cached.second) return@LaunchedEffect
         if (query.isNotBlank()) delay(500) // espera a que termine de escribir
-        val list = withContext(Dispatchers.IO) {
-            RadioDirectory.find(query.trim(), if (mode == COUNTRY) country else null, genre.ifEmpty { null })
+        val list = withContext(Dispatchers.IO) { RadioDirectory.find(query.trim(), place, genre.ifEmpty { null }) }
+        if (list == null) {
+            if (cached == null) offline = true // si había lista guardada, se queda esa
+        } else {
+            found = list
+            if (key != null) withContext(Dispatchers.IO) { RadioCache.write(context, key, list) }
         }
-        if (list == null) offline = true else found = list
     }
 
     Column(Modifier.fillMaxSize()) {

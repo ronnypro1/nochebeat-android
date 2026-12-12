@@ -49,7 +49,7 @@ El código es público y cada APK lo compila GitHub Actions desde este repositor
 - Ordenar por título, artista o más recientes
 - Temporizador para dormir (15, 30 o 60 minutos), también con la app cerrada
 - Radio por internet (emisoras de radio-browser.info): buscar, elegir país, favoritas, título de la canción en vivo y reconexión automática
-- Aviso de versiones nuevas, también con la app cerrada (revisa cada 12 horas; se puede apagar en Ajustes)
+- Aviso de versiones nuevas, también con la app cerrada (revisa cada 6 horas; se puede apagar en Ajustes)
 - Favoritos y listas de reproducción (se añaden desde los tres puntos de cada canción)
 - Color que cambia según la carátula de la canción, 14 colores neón fijos, el tema Negro (blanco y negro) o cualquier color con «Otro color…»
 - Fondo morado, negro puro (para pantallas AMOLED) o claro

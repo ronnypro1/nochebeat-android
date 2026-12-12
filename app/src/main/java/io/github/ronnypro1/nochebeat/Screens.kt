@@ -397,6 +397,7 @@ private fun UpdateCheck() {
     // 0 sin buscar, 1 buscando, 2 hay versión nueva, 3 ya está al día
     var status by remember { mutableIntStateOf(0) }
     var foundVersion by remember { mutableStateOf("") }
+    var release by remember { mutableStateOf<Release?>(null) }
     val searching = status == 1
     val message = when (status) {
         1 -> t("Buscando…")
@@ -413,11 +414,14 @@ private fun UpdateCheck() {
                 scope.launch {
                     val found = withContext(Dispatchers.IO) { checkForUpdate(context) }
                     foundVersion = found?.version ?: ""
+                    release = found
                     status = if (found != null) 2 else 3
                 }
             },
         ) { Text(t("Buscar ahora")) }
     }
+    // Con una versión nueva, el mismo aviso de la pantalla principal: Descargar e Instalar.
+    if (status == 2) release?.let { UpdateBanner(it) { status = 0 } }
 }
 
 /** Fila de opciones para elegir una; la marcada se pinta con el color de acento. */

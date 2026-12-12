@@ -294,6 +294,7 @@ fun SettingsScreen(preferences: Preferences) {
         SwitchRow(t("Buscar letras en internet"), preferences.onlineLyrics, preferences::changeOnlineLyrics)
         Text(t("Para las canciones que no traen letra. Envía el título y el artista a lrclib.net."),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+        SwitchRow(t("Avisar al usar la radio con datos móviles"), preferences.radioDataWarning, preferences::changeRadioDataWarning)
         SwitchRow(t("Avisar de versiones nuevas"), preferences.checkUpdates, preferences::changeCheckUpdates)
         UpdateCheck()
         BackupSection(preferences)

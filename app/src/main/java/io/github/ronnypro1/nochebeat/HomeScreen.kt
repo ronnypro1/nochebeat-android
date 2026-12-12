@@ -185,8 +185,13 @@ fun HomeScreen(preferences: Preferences) {
     var restored by remember { mutableStateOf(false) }
     LaunchedEffect(songs, state.attached) {
         if (songs != null && state.attached && !restored) {
-            val index = normal.indexOfFirst { it.key == preferences.lastKey }
-            if (index >= 0) state.restore(normal, index, preferences.lastPosition)
+            val station = preferences.lastStation
+            if (preferences.lastWasRadio && station != null) {
+                state.restoreStation(station)
+            } else {
+                val index = normal.indexOfFirst { it.key == preferences.lastKey }
+                if (index >= 0) state.restore(normal, index, preferences.lastPosition)
+            }
             restored = true
         }
     }

@@ -43,6 +43,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import java.io.ByteArrayOutputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -51,14 +68,22 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /** Una emisora de radio por internet. */
-data class Station(val id: String, val name: String, val url: String, val country: String, val tags: String) {
+data class Station(
+    val id: String,
+    val name: String,
+    val url: String,
+    val country: String,
+    val tags: String,
+    val icon: String = "",
+) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("url", url).put("country", country).put("tags", tags)
+        .put("icon", icon)
 
     companion object {
         fun fromJson(json: JSONObject) = Station(
             json.getString("id"), json.getString("name"), json.getString("url"),
-            json.optString("country"), json.optString("tags"),
+            json.optString("country"), json.optString("tags"), json.optString("icon"),
         )
     }
 }
@@ -99,10 +124,11 @@ object RadioDirectory {
      * Busca por nombre (vacío = las más escuchadas), opcionalmente de un país
      * (código de dos letras). Devuelve null si no hubo conexión.
      */
-    fun find(name: String, countryCode: String?): List<Station>? {
+    fun find(name: String, countryCode: String?, tag: String?): List<Station>? {
         val filters = StringBuilder("hidebroken=true&order=clickcount&reverse=true&limit=60")
         if (name.isNotEmpty()) filters.append("&name=").append(URLEncoder.encode(name, "UTF-8"))
         if (!countryCode.isNullOrEmpty()) filters.append("&countrycode=").append(countryCode)
+        if (!tag.isNullOrEmpty()) filters.append("&tagExact=true&tag=").append(URLEncoder.encode(tag, "UTF-8"))
         val text = get("/json/stations/search?$filters") ?: return null
         return runCatching {
             val array = JSONArray(text)
@@ -119,6 +145,7 @@ object RadioDirectory {
                             item.getString("stationuuid"), title, url,
                             item.optString("country"),
                             item.optString("tags").split(',').filter { it.isNotBlank() }.take(2).joinToString(", "),
+                            item.optString("favicon").takeIf { it.startsWith("http") } ?: "",
                         ),
                     )
                 }
@@ -131,6 +158,78 @@ object RadioDirectory {
         runCatching { get("/json/url/" + URLEncoder.encode(id, "UTF-8")) }
     }
 }
+
+private val iconCache = LruCache<String, ImageBitmap>(100)
+
+/** Descarga una imagen pequeña de internet (el logo de una emisora); null si no se pudo. */
+private fun loadIcon(url: String): ImageBitmap? {
+    return try {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.setRequestProperty("User-Agent", "NocheBeat/Android")
+            if (connection.responseCode != 200) return null
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            connection.inputStream.use { input ->
+                while (out.size() < 1_000_000) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                }
+            }
+            val bytes = out.toByteArray()
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 256) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+        } finally {
+            connection.disconnect()
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** El logo de una emisora, o null mientras baja o si no tiene. Se guarda en memoria. */
+@Composable
+fun rememberRemoteImage(url: String?): ImageBitmap? {
+    val image by produceState<ImageBitmap?>(url?.let { iconCache.get(it) }, url) {
+        if (url.isNullOrBlank()) {
+            value = null
+            return@produceState
+        }
+        val cached = iconCache.get(url)
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        value = null
+        val loaded = withContext(Dispatchers.IO) { loadIcon(url) }
+        if (loaded != null) iconCache.put(url, loaded)
+        value = loaded
+    }
+    return image
+}
+
+/** Está conectado solo por datos móviles (no por Wi-Fi). */
+private fun onMobileData(context: Context): Boolean {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+}
+
+/** Géneros del filtro: la etiqueta que usa el directorio y el nombre en español. */
+private val Genres = listOf(
+    "pop" to "Pop", "rock" to "Rock", "jazz" to "Jazz", "salsa" to "Salsa",
+    "reggaeton" to "Reguetón", "latin" to "Latina", "electronic" to "Electrónica",
+    "hip hop" to "Hip hop", "classical" to "Música clásica", "news" to "Noticias",
+    "country" to "Country", "oldies" to "Oldies", "christian" to "Cristiana",
+)
 
 private const val FAVORITES = 0
 private const val POPULAR = 1
@@ -147,16 +246,25 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
     // El país elegido; si aún no eligió, el del idioma del teléfono.
     val country = preferences.radioCountry.ifEmpty { Locale.getDefault().country }
     var picking by remember { mutableStateOf(false) }
+    var genre by rememberSaveable { mutableStateOf("") }
+    var arranging by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<Station?>(null) } // espera el permiso por datos móviles
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val searching = query.isNotBlank() || mode != FAVORITES
+    val start: (Station) -> Unit = { station ->
+        state.playStation(station)
+        preferences.saveLastStation(station)
+        scope.launch(Dispatchers.IO) { RadioDirectory.registerClick(station.id) }
+    }
 
-    LaunchedEffect(mode, query, attempt, country) {
+    LaunchedEffect(mode, query, attempt, country, genre) {
         if (!searching) return@LaunchedEffect
         found = null
         offline = false
         if (query.isNotBlank()) delay(500) // espera a que termine de escribir
         val list = withContext(Dispatchers.IO) {
-            RadioDirectory.find(query.trim(), if (mode == COUNTRY) country else null)
+            RadioDirectory.find(query.trim(), if (mode == COUNTRY) country else null, genre.ifEmpty { null })
         }
         if (list == null) offline = true else found = list
     }
@@ -169,6 +277,14 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
             Pill(countryName(country) + " ▾", mode == COUNTRY) {
                 // Si ya está elegido el país, tocar de nuevo deja cambiarlo.
                 if (mode == COUNTRY || country.isEmpty()) picking = true else mode = COUNTRY
+            }
+        }
+        if (searching) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                Pill(t("Todos"), genre.isEmpty()) { genre = "" }
+                Genres.forEach { (tag, name) ->
+                    Pill(t(name), genre == tag) { genre = if (genre == tag) "" else tag }
+                }
             }
         }
         if (state.radio && state.failed) {
@@ -192,21 +308,50 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
                 if (searching) t("No se encontraron emisoras.")
                 else t("Aún no tienes emisoras favoritas. Busca una y toca el corazón."),
             )
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(list, key = { it.id }) { station ->
-                    StationRow(
-                        station,
-                        playing = state.mediaId == "radio:" + station.id,
-                        favorite = preferences.radioFavorites.any { it.id == station.id },
-                        onPlay = {
-                            state.playStation(station)
-                            scope.launch(Dispatchers.IO) { RadioDirectory.registerClick(station.id) }
-                        },
-                        onFavorite = { preferences.toggleStation(station) },
-                    )
+            else -> {
+                val canArrange = !searching && list.size > 1
+                if (canArrange) {
+                    TextButton(onClick = { arranging = !arranging }) {
+                        Text(if (arranging) t("Listo") else t("Ordenar favoritas"))
+                    }
+                }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(list, key = { it.id }) { station ->
+                        val index = list.indexOf(station)
+                        StationRow(
+                            station,
+                            playing = state.mediaId == "radio:" + station.id,
+                            favorite = preferences.radioFavorites.any { it.id == station.id },
+                            arranging = arranging && canArrange,
+                            canUp = index > 0,
+                            canDown = index < list.size - 1,
+                            onPlay = {
+                                if (preferences.radioDataWarning && onMobileData(context)) pending = station
+                                else start(station)
+                            },
+                            onFavorite = { preferences.toggleStation(station) },
+                            onMove = { delta -> preferences.moveStation(station.id, delta) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
         }
+    }
+    pending?.let { station ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            containerColor = lerp(Base, Accent, 0.08f),
+            shape = RoundedCornerShape(28.dp),
+            title = { Text(t("Estás con datos móviles"), color = Soft, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(t("La radio gasta datos: unos 30 a 60 MB por hora. Puedes apagar este aviso en Ajustes."), color = Muted)
+            },
+            confirmButton = {
+                TextButton(onClick = { pending = null; start(station) }) { Text(t("Escuchar igual")) }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(t("Cancelar")) } },
+        )
     }
     if (picking) {
         CountryPicker(
@@ -267,13 +412,26 @@ private fun StationRow(
     station: Station,
     playing: Boolean,
     favorite: Boolean,
+    arranging: Boolean,
+    canUp: Boolean,
+    canDown: Boolean,
     onPlay: () -> Unit,
     onFavorite: () -> Unit,
+    onMove: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(enabled = !arranging, onClick = onPlay).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val logo = rememberRemoteImage(station.icon.ifEmpty { null })
+        Box(Modifier.padding(end = 12.dp).size(44.dp).clip(RoundedCornerShape(10.dp))) {
+            if (logo != null) {
+                Image(logo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Image(painterResource(R.drawable.logo), null, Modifier.fillMaxSize())
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 station.name,
@@ -287,13 +445,24 @@ private fun StationRow(
                 Text(details, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        IconButton(onClick = onFavorite, modifier = Modifier.size(44.dp)) {
-            Icon(
-                painterResource(if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart),
-                if (favorite) t("Quitar de favoritas") else t("Añadir a favoritas"),
-                Modifier.size(22.dp),
-                tint = if (favorite) Accent else Muted,
-            )
+        if (arranging) {
+            TextButton(onClick = { onMove(-1) }, enabled = canUp, modifier = Modifier.size(44.dp),
+                contentPadding = PaddingValues(0.dp)) {
+                Text("▲", color = if (canUp) Soft else Muted.copy(alpha = 0.3f))
+            }
+            TextButton(onClick = { onMove(1) }, enabled = canDown, modifier = Modifier.size(44.dp),
+                contentPadding = PaddingValues(0.dp)) {
+                Text("▼", color = if (canDown) Soft else Muted.copy(alpha = 0.3f))
+            }
+        } else {
+            IconButton(onClick = onFavorite, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    painterResource(if (favorite) R.drawable.ic_heart_on else R.drawable.ic_heart),
+                    if (favorite) t("Quitar de favoritas") else t("Añadir a favoritas"),
+                    Modifier.size(22.dp),
+                    tint = if (favorite) Accent else Muted,
+                )
+            }
         }
     }
 }

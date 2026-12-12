@@ -66,7 +66,7 @@ import kotlinx.coroutines.withContext
 
 /** Carátula de la canción; si no tiene, el logo. */
 @Composable
-fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = false) {
+fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = false, url: String? = null) {
     val context = LocalContext.current
     val pixels = if (side > 100.dp) 640 else 128
     val picture by produceState<ImageBitmap?>(null, id, pixels) {
@@ -82,7 +82,9 @@ fun Cover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = f
         }
     }
     val shape = if (round) CircleShape else RoundedCornerShape(side / 8)
-    val image = picture
+    // Las emisoras de radio no tienen id de canción: usan el logo que trae el directorio.
+    val remote = rememberRemoteImage(if (id == null) url else null)
+    val image = picture ?: remote
     if (image != null) {
         Image(image, null, modifier.size(side).clip(shape), contentScale = ContentScale.Crop)
     } else {
@@ -129,16 +131,16 @@ fun Heart(song: Song, preferences: Preferences) {
 
 /** La carátula cambia con un fundido al pasar de una canción a otra. */
 @Composable
-fun AnimatedCover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = false) {
+fun AnimatedCover(id: Long?, side: Dp, modifier: Modifier = Modifier, round: Boolean = false, url: String? = null) {
     AnimatedContent(
-        targetState = id,
+        targetState = id to url,
         transitionSpec = {
             (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.92f)) togetherWith
                 fadeOut(tween(250))
         },
         modifier = modifier,
         label = "cover",
-    ) { target -> Cover(target, side, round = round) }
+    ) { (target, link) -> Cover(target, side, round = round, url = link) }
 }
 
 @Composable
@@ -259,7 +261,7 @@ fun PlayerBar(
                     val beat = 1f + 0.06f * bassOf(bars.value)
                     scaleX = beat
                     scaleY = beat
-                }) { AnimatedCover(state.currentId, 52.dp) }
+                }) { AnimatedCover(state.currentId, 52.dp, url = state.artwork) }
                 SongTexts(state.title, state.artist, Soft,
                     Modifier.weight(1f).padding(horizontal = 12.dp))
                 if (current != null) Heart(current, preferences)
@@ -322,7 +324,7 @@ fun PlayerPanel(
         ) {
             if (preferences.showVisualizer && preferences.visualShape == RING) {
                 RingCover(state.currentId, side, bars, preferences.visualColor)
-            } else AnimatedCover(state.currentId, side)
+            } else AnimatedCover(state.currentId, side, url = state.artwork)
         }
         Text(label(state.title).ifEmpty { "NocheBeat" }, color = Soft, fontSize = 20.sp,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -207,7 +207,8 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
                 }
             }
         }
-    }    if (picking) {
+    }
+    if (picking) {
         CountryPicker(
             selected = country,
             onPick = { code ->

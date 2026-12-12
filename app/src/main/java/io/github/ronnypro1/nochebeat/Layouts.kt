@@ -55,22 +55,45 @@ const val LAYOUT_HOME = 3
 
 // ---------- Clásica ----------
 
-/** Título y un menú ⋮ con lo que no cabe en las pestañas. */
+/**
+ * Título y un menú ⋮ con Cola, Ecualizador y Ajustes. Dentro de una sección, en vez del
+ * nombre de la app lleva una flecha para volver al inicio y el nombre de la sección.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClassicHeader(onQueue: () -> Unit, onEqualizer: () -> Unit, onSettings: () -> Unit) {
+fun ClassicHeader(
+    onQueue: () -> Unit,
+    onEqualizer: () -> Unit,
+    onSettings: () -> Unit,
+    title: String? = null,
+    onBack: (() -> Unit)? = null,
+) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "NocheBeat",
-            style = TextStyle(
-                color = Accent,
-                fontSize = 28.sp,
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_back), t("Volver"), tint = Soft)
+            }
+            Text(
+                title ?: "",
+                color = Soft,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                shadow = Shadow(color = Accent, blurRadius = 24f),
-            ),
-            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-        )
+                maxLines = 1,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+        } else {
+            Text(
+                "NocheBeat",
+                style = TextStyle(
+                    color = Accent,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    shadow = Shadow(color = Accent, blurRadius = 24f),
+                ),
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+        }
         IconButton(onClick = { menu = true }) {
             Icon(painterResource(R.drawable.ic_more), t("Más"), tint = Soft)
         }
@@ -92,65 +115,42 @@ fun ClassicHeader(onQueue: () -> Unit, onEqualizer: () -> Unit, onSettings: () -
     }
 }
 
-/** Pestañas de texto: la elegida va más grande y con una raya debajo. */
+/** Un cuadro del inicio de la interfaz Clásica. */
+class ClassicTile(val name: String, val icon: Int, val onClick: () -> Unit)
+
+/** Inicio de la interfaz Clásica: todo lo que hay en la app, en cuadros de tres en tres. */
 @Composable
-fun ClassicTabs(names: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
-        names.forEachIndexed { index, name ->
-            val on = index == selected
-            Column(
-                Modifier.clickable { onSelect(index) }.padding(top = 6.dp, bottom = 2.dp),
-                horizontalAlignment = Alignment.Start,
+fun ClassicGrid(tiles: List<ClassicTile>) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
+        tiles.chunked(3).forEachIndexed { row, line ->
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    name,
-                    color = if (on) Soft else Muted,
-                    fontSize = if (on) 20.sp else 16.sp,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                )
-                Box(
-                    Modifier
-                        .padding(top = 4.dp)
-                        .width(26.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(if (on) Accent else Color.Transparent),
-                )
+                line.forEachIndexed { column, tile ->
+                    // El color baja poco a poco, de arriba a la izquierda hacia abajo a la derecha.
+                    val strength = (0.95f - 0.055f * (row * 3 + column)).coerceAtLeast(0.5f)
+                    Tile(tile.name, tile.icon, strength, Modifier.weight(1f), tile.onClick)
+                }
+                repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
-/** Tres atajos grandes arriba de la lista de canciones. */
 @Composable
-fun ClassicShortcuts(onFavorites: () -> Unit, onLists: () -> Unit, onRecent: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Shortcut(t("Favoritos"), R.drawable.ic_heart_on, 0.95f, Modifier.weight(1f), onFavorites)
-        Shortcut(t("Listas"), R.drawable.ic_playlist_add, 0.7f, Modifier.weight(1f), onLists)
-        Shortcut(t("Recientes"), R.drawable.ic_play, 0.5f, Modifier.weight(1f), onRecent)
-    }
-}
-
-@Composable
-private fun Shortcut(name: String, icon: Int, strength: Float, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(name: String, icon: Int, strength: Float, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .height(84.dp)
+            .height(96.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(listOf(Accent.copy(alpha = strength), Accent.copy(alpha = strength * 0.5f))))
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = OnAccent)
-        Text(name, color = OnAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
+        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = OnAccent)
+        Text(name, color = OnAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
     }
 }
 

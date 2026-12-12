@@ -96,6 +96,27 @@ class PlaybackService : MediaSessionService() {
         saved.registerOnSharedPreferenceChangeListener(onSetting)
         applySleep()
         player.addListener(object : Player.Listener {
+            // Si se corta la transmisión de una radio (por ejemplo, al cambiar de Wi-Fi a datos),
+            // intenta volver a conectar unas cuantas veces.
+            private var retries = 0
+            private val reconnect = Runnable {
+                if (player.currentMediaItem?.mediaId?.startsWith("radio:") == true) {
+                    player.prepare()
+                    player.play()
+                }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (player.currentMediaItem?.mediaId?.startsWith("radio:") == true && retries < 5) {
+                    retries++
+                    handler.postDelayed(reconnect, 3000L)
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) retries = 0
+            }
+
             override fun onEvents(player: Player, events: Player.Events) {
                 if (events.containsAny(
                         Player.EVENT_MEDIA_ITEM_TRANSITION,

@@ -1,6 +1,7 @@
 package io.github.ronnypro1.nochebeat
 
 import android.content.ComponentName
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -9,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -29,6 +32,15 @@ class PlayerState {
         private set
 
     var currentId by mutableStateOf<Long?>(null)
+        private set
+    /** Id del elemento que suena; las emisoras de radio empiezan con «radio:». */
+    var mediaId by mutableStateOf("")
+        private set
+    val hasMedia: Boolean get() = mediaId.isNotEmpty()
+    val radio: Boolean get() = mediaId.startsWith("radio:")
+    var buffering by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
         private set
     var title by mutableStateOf("")
         private set
@@ -67,8 +79,13 @@ class PlayerState {
         queueIndex = from.currentMediaItemIndex
         val item = from.currentMediaItem
         currentId = item?.mediaId?.toLongOrNull()
-        title = item?.mediaMetadata?.title?.toString() ?: ""
-        artist = item?.mediaMetadata?.artist?.toString() ?: ""
+        mediaId = item?.mediaId ?: ""
+        // En la radio, el título de la canción llega dentro de la transmisión.
+        val meta = if (radio) from.mediaMetadata else item?.mediaMetadata
+        title = meta?.title?.toString() ?: ""
+        artist = meta?.artist?.toString() ?: ""
+        buffering = from.playWhenReady && from.playbackState == Player.STATE_BUFFERING
+        failed = from.playerError != null
         playing = from.playWhenReady && from.playbackState != Player.STATE_ENDED
         shuffle = from.shuffleModeEnabled
         mode = when (from.repeatMode) {
@@ -81,6 +98,21 @@ class PlayerState {
     fun play(songs: List<Song>, index: Int) {
         val player = player ?: return
         player.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
+        player.prepare()
+        player.play()
+    }
+
+    /** Pone una emisora en vivo; reemplaza la cola. */
+    fun playStation(station: Station) {
+        val player = player ?: return
+        val item = MediaItem.Builder()
+            .setMediaId("radio:" + station.id)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(station.url)).build())
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(t("En vivo")).setArtist(station.name).build(),
+            )
+            .build()
+        player.setMediaItem(item)
         player.prepare()
         player.play()
     }

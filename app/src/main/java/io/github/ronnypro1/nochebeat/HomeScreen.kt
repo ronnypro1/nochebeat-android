@@ -79,7 +79,7 @@ private val AudioPermission =
 private val Sections =
     listOf(
         tk("Canciones"), tk("Álbumes"), tk("Carpetas"), tk("Favoritos"), tk("Audios"),
-        tk("Listas"), tk("Cola"), tk("Ecualizador"), tk("Ajustes"),
+        tk("Listas"), tk("Radio"), tk("Cola"), tk("Ecualizador"), tk("Ajustes"),
     )
 private const val SONGS = 0
 private const val ALBUMS = 1
@@ -87,11 +87,12 @@ private const val FOLDERS = 2
 private const val FAVORITES = 3
 private const val AUDIOS = 4
 private const val LISTS = 5
-private const val QUEUE = 6
-private const val EQUALIZER = 7
-private const val SETTINGS = 8
-private const val NOW = 9 // «Reproduciendo» (interfaz Reproductor primero)
-private const val HOME = 10 // «Inicio» (interfaz Inicio con secciones)
+private const val RADIO = 6
+private const val QUEUE = 7
+private const val EQUALIZER = 8
+private const val SETTINGS = 9
+private const val NOW = 10 // «Reproduciendo» (interfaz Reproductor primero)
+private const val HOME = 11 // «Inicio» (interfaz Inicio con secciones)
 
 @Composable
 fun HomeScreen(preferences: Preferences) {
@@ -249,8 +250,8 @@ fun HomeScreen(preferences: Preferences) {
                 }
                 if (layout == LAYOUT_CLASSIC) {
                     ClassicTabs(
-                        Sections.take(LISTS + 1).map { t(it) },
-                        if (section <= LISTS) section else -1,
+                        Sections.take(RADIO + 1).map { t(it) },
+                        if (section <= RADIO) section else -1,
                     ) { section = it }
                     if (section == SONGS) {
                         ClassicShortcuts(
@@ -278,6 +279,7 @@ fun HomeScreen(preferences: Preferences) {
                 ) { target ->
                     when (target) {
                         LISTS -> ListsScreen(all, state, preferences, openList) { openList = it }
+                        RADIO -> RadioScreen(state, preferences)
                         QUEUE -> QueueScreen(state)
                         EQUALIZER -> EqualizerScreen(preferences)
                         SETTINGS -> SettingsScreen(preferences)
@@ -328,7 +330,7 @@ fun HomeScreen(preferences: Preferences) {
             }
         }
     }
-    if (sheetVisible && state.currentId != null) {
+    if (sheetVisible && state.hasMedia) {
         FullPlayer(state, visible, current, preferences, bars, sheet)
     }
     }

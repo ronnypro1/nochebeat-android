@@ -112,6 +112,24 @@ class Preferences(context: Context) {
         useBackground(backgroundMode)
     }
 
+    /** Emisoras de radio guardadas. */
+    var radioFavorites by mutableStateOf(readStations())
+        private set
+
+    private fun readStations(): List<Station> = runCatching {
+        val array = JSONArray(saved.getString("radio_favorites", "[]"))
+        List(array.length()) { Station.fromJson(array.getJSONObject(it)) }
+    }.getOrDefault(emptyList())
+
+    fun toggleStation(station: Station) {
+        radioFavorites = if (radioFavorites.any { it.id == station.id }) {
+            radioFavorites.filter { it.id != station.id }
+        } else radioFavorites + station
+        saved.edit()
+            .putString("radio_favorites", JSONArray(radioFavorites.map { it.toJson() }).toString())
+            .apply()
+    }
+
     fun toggleFavorite(key: String) {
         favorites = if (key in favorites) favorites - key else favorites + key
         saved.edit().putStringSet("favorites", favorites).apply()

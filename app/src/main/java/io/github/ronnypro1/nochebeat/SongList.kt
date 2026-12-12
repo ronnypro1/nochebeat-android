@@ -326,7 +326,7 @@ private fun ConfirmDeleteDialog(song: Song, onConfirm: () -> Unit, onCancel: () 
 
 /** Cajita de búsqueda en forma de píldora, con lupa y una X para borrar. */
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit) {
+fun SearchField(value: String, onChange: (String) -> Unit, hint: String = t("Buscar canción o artista")) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -347,7 +347,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
                 Icon(painterResource(R.drawable.ic_search), null, Modifier.size(20.dp), tint = Accent)
                 Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
-                        Text(t("Buscar canción o artista"), color = Muted, fontSize = 16.sp, maxLines = 1)
+                        Text(hint, color = Muted, fontSize = 16.sp, maxLines = 1)
                     }
                     field()
                 }

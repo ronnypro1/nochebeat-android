@@ -154,6 +154,13 @@ fun SeekBar(state: PlayerState) {
         }
     }
     val fraction = dragged ?: if (duration > 0) position.toFloat() / duration else 0f
+    if (state.radio) {
+        // La radio no tiene duración ni se puede adelantar.
+        Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+            Text("● " + t("En vivo"), color = Accent, fontWeight = FontWeight.Bold)
+        }
+        return
+    }
     Column {
         Slider(
             value = fraction.coerceIn(0f, 1f),
@@ -244,7 +251,7 @@ fun PlayerBar(
             .background(Panel, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        if (state.currentId != null) {
+        if (state.hasMedia) {
             // Tocar o deslizar hacia arriba esta zona abre la pantalla grande.
             Column(Modifier.expandable(sheet)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

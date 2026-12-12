@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -161,7 +162,7 @@ fun RadioScreen(state: PlayerState, preferences: Preferences) {
             if (country.isNotEmpty()) Pill(t("Mi país"), mode == MY_COUNTRY) { mode = MY_COUNTRY }
         }
         if (state.radio && state.failed) {
-            Text(t("No se pudo reproducir esta emisora. Prueba otra."), color = Danger, fontSize = 13.sp,
+            Text(t("No se pudo reproducir esta emisora. Prueba otra."), color = Color(0xFFFF5C6C), fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 6.dp))
         } else if (state.radio && state.buffering) {
             Text(t("Conectando…"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))

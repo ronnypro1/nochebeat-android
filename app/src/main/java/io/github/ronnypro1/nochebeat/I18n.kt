@@ -299,6 +299,7 @@ private val English = mapOf(
     "Reproducción aleatoria" to "Shuffle play",
     "Siguientes" to "Up next",
     "Más" to "More",
+    "Volver" to "Back",
     "Buenos días" to "Good morning",
     "Buenas tardes" to "Good afternoon",
     "Buenas noches" to "Good evening",

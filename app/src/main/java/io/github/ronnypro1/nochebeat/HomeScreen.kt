@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -93,6 +94,7 @@ private const val EQUALIZER = 8
 private const val SETTINGS = 9
 private const val NOW = 10 // «Reproduciendo» (interfaz Reproductor primero)
 private const val HOME = 11 // «Inicio» (interfaz Inicio con secciones)
+private const val CHOME = 12 // inicio de cuadros (interfaz Clásica)
 
 @Composable
 fun HomeScreen(preferences: Preferences) {
@@ -152,6 +154,7 @@ fun HomeScreen(preferences: Preferences) {
             when (preferences.layout) {
                 LAYOUT_PLAYER -> NOW
                 LAYOUT_HOME -> HOME
+                LAYOUT_CLASSIC -> CHOME
                 else -> SONGS
             },
         )
@@ -235,7 +238,16 @@ fun HomeScreen(preferences: Preferences) {
         LaunchedEffect(layout) {
             if (layout != LAYOUT_PLAYER && section == NOW) section = SONGS
             if (layout != LAYOUT_HOME && section == HOME) section = SONGS
+            if (layout != LAYOUT_CLASSIC && section == CHOME) section = SONGS
         }
+        // En la Clásica, «atrás» vuelve al inicio de cuadros antes de salir de la app.
+        val goHome = {
+            section = CHOME
+            openAlbum = null
+            openFolder = null
+            openList = null
+        }
+        BackHandler(enabled = layout == LAYOUT_CLASSIC && section != CHOME) { goHome() }
         val library: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier.padding(horizontal = 16.dp)) {
                 if (layout == LAYOUT_CLASSIC) {
@@ -243,24 +255,14 @@ fun HomeScreen(preferences: Preferences) {
                         onQueue = { section = QUEUE },
                         onEqualizer = { section = EQUALIZER },
                         onSettings = { section = SETTINGS },
+                        title = if (section == CHOME) null else t(Sections.getOrElse(section) { "" }),
+                        onBack = if (section == CHOME) null else goHome,
                     )
                 } else Header()
                 update?.takeIf { it.version != preferences.dismissedUpdate }?.let { release ->
                     UpdateBanner(release) { preferences.dismissUpdate(release.version) }
                 }
-                if (layout == LAYOUT_CLASSIC) {
-                    ClassicTabs(
-                        Sections.take(RADIO + 1).map { t(it) },
-                        if (section <= RADIO) section else -1,
-                    ) { section = it }
-                    if (section == SONGS) {
-                        ClassicShortcuts(
-                            onFavorites = { section = FAVORITES },
-                            onLists = { section = LISTS },
-                            onRecent = { preferences.changeSort(2) },
-                        )
-                    }
-                } else {
+                if (layout != LAYOUT_CLASSIC) {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
                     ) {
@@ -279,6 +281,24 @@ fun HomeScreen(preferences: Preferences) {
                 ) { target ->
                     when (target) {
                         LISTS -> ListsScreen(all, state, preferences, openList) { openList = it }
+                        CHOME -> ClassicGrid(
+                            listOf(
+                                ClassicTile(t("Canciones"), R.drawable.ic_music) { section = SONGS },
+                                ClassicTile(t("Álbumes"), R.drawable.ic_album) { section = ALBUMS },
+                                ClassicTile(t("Carpetas"), R.drawable.ic_folder) { section = FOLDERS },
+                                ClassicTile(t("Favoritos"), R.drawable.ic_heart_on) { section = FAVORITES },
+                                ClassicTile(t("Audios"), R.drawable.ic_mic) { section = AUDIOS },
+                                ClassicTile(t("Listas"), R.drawable.ic_playlist_add) { section = LISTS },
+                                ClassicTile(t("Radio"), R.drawable.ic_radio) { section = RADIO },
+                                ClassicTile(t("Recientes"), R.drawable.ic_history) {
+                                    preferences.changeSort(2)
+                                    section = SONGS
+                                },
+                                ClassicTile(t("Aleatorio"), R.drawable.ic_shuffle) {
+                                    if (normal.isNotEmpty()) state.play(normal.shuffled(), 0)
+                                },
+                            ),
+                        )
                         RADIO -> RadioScreen(state, preferences)
                         QUEUE -> QueueScreen(state)
                         EQUALIZER -> EqualizerScreen(preferences)

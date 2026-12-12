@@ -16,7 +16,7 @@ android {
         targetSdk = 35
         // Minutos desde 1970: siempre sube, aunque se cambie de repositorio.
         versionCode = (System.currentTimeMillis() / 60_000).toInt()
-        versionName = "0.19.0"
+        versionName = "0.20.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -56,5 +56,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.google.guava:guava:33.3.1-android")
 }

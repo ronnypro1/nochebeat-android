@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         // Antes de dibujar, para que el color elegido ya esté puesto.
         val preferences = Preferences(this)
+        UpdateWorker.schedule(applicationContext, preferences.checkUpdates)
         setContent { NocheTheme { HomeScreen(preferences) } }
     }
 }

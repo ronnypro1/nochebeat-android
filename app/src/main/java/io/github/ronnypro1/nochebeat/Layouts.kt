@@ -2,7 +2,6 @@ package io.github.ronnypro1.nochebeat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -118,36 +117,38 @@ fun ClassicHeader(
 /** Un cuadro de la interfaz Clásica; el elegido se pinta fuerte. */
 class ClassicTile(val name: String, val icon: Int, val selected: Boolean, val onClick: () -> Unit)
 
-/** Fila de cuadros de la interfaz Clásica: siempre visible, se desliza hacia los lados. */
+/** Cuadros de la interfaz Clásica: siempre visibles, en filas de 4 del mismo ancho, sin deslizar. */
 @Composable
 fun ClassicTiles(tiles: List<ClassicTile>) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        tiles.forEach { Tile(it) }
+    val perRow = 4
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { Tile(it, Modifier.weight(1f)) }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
 @Composable
-private fun Tile(tile: ClassicTile) {
+private fun Tile(tile: ClassicTile, modifier: Modifier) {
     val strength = if (tile.selected) 0.95f else 0.22f
     Column(
-        Modifier
-            .width(96.dp)
-            .height(74.dp)
-            .clip(RoundedCornerShape(16.dp))
+        modifier
+            .height(64.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(Brush.linearGradient(listOf(Accent.copy(alpha = strength), Accent.copy(alpha = strength * 0.55f))))
             .clickable(onClick = tile.onClick)
-            .padding(10.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(painterResource(tile.icon), null, Modifier.size(22.dp), tint = if (tile.selected) OnAccent else Soft)
+        Icon(painterResource(tile.icon), null, Modifier.size(20.dp), tint = if (tile.selected) OnAccent else Soft)
         Text(
             tile.name,
             color = if (tile.selected) OnAccent else Soft,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             maxLines = 1,
         )
     }
